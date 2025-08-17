@@ -1,0 +1,297 @@
+import React, { useState, useEffect } from 'react'
+import { Activity, Wifi, WifiOff, RefreshCw, Power, QrCode } from 'lucide-react'
+import axios from 'axios'
+
+const BotStatus = () => {
+  const [botStatus, setBotStatus] = useState({
+    status: 'offline',
+    qr: null,
+    lastConnection: null,
+    hasQR: false,
+    botReady: false,
+    qrGenerated: false
+  })
+  const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    fetchBotStatus()
+    const interval = setInterval(fetchBotStatus, 5000)
+    return () => clearInterval(interval)
+  }, [])
+
+  const fetchBotStatus = async () => {
+    try {
+      const response = await axios.get('/api/status')
+      setBotStatus(response.data)
+    } catch (error) {
+      console.error('Error fetching bot status:', error)
+    }
+  }
+
+  const handleGenerateQR = async () => {
+    setLoading(true)
+    try {
+      await axios.post('/api/generate-qr')
+      await fetchBotStatus()
+    } catch (error) {
+      console.error('Error generating QR:', error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleDisconnect = async () => {
+    if (confirm('¿Estás seguro de que quieres desconectar el bot?')) {
+      try {
+        await axios.post('/api/disconnect')
+        await fetchBotStatus()
+      } catch (error) {
+        console.error('Error disconnecting bot:', error)
+      }
+    }
+  }
+
+  const getStatusColor = (status) => {
+    switch (status) {
+      case 'connected':
+        return 'text-green-600 bg-green-100'
+      case 'connecting':
+        return 'text-yellow-600 bg-yellow-100'
+      case 'qr_ready':
+        return 'text-blue-600 bg-blue-100'
+      default:
+        return 'text-red-600 bg-red-100'
+    }
+  }
+
+  const getStatusIcon = (status) => {
+    switch (status) {
+      case 'connected':
+        return <Wifi className="w-5 h-5" />
+      case 'connecting':
+        return <RefreshCw className="w-5 h-5 animate-spin" />
+      case 'qr_ready':
+        return <QrCode className="w-5 h-5" />
+      default:
+        return <WifiOff className="w-5 h-5" />
+    }
+  }
+
+  const getStatusText = (status) => {
+    switch (status) {
+      case 'connected':
+        return 'Conectado'
+      case 'connecting':
+        return 'Conectando...'
+      case 'qr_ready':
+        return 'QR Listo'
+      default:
+        return 'Desconectado'
+    }
+  }
+
+  return (
+    <div className="p-8">
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold text-gray-900 mb-2">Estado del Bot</h1>
+        <p className="text-gray-600">Monitorea y controla el estado de tu bot de WhatsApp</p>
+      </div>
+
+      {/* Estado principal */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+          <div className="flex items-center space-x-3 mb-4">
+            <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${
+              botStatus.status === 'connected' ? 'bg-green-100' : 'bg-gray-100'
+            }`}>
+              {getStatusIcon(botStatus.status)}
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900">Estado del Bot</h3>
+              <p className={`text-sm px-2 py-1 rounded-full inline-block ${getStatusColor(botStatus.status)}`}>
+                {getStatusText(botStatus.status)}
+              </p>
+            </div>
+          </div>
+          
+          <div className="space-y-2">
+            <div className="flex justify-between">
+              <span className="text-sm text-gray-600">Conectado:</span>
+              <span className="text-sm font-medium">
+                {botStatus.botReady ? 'Sí' : 'No'}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-sm text-gray-600">QR Generado:</span>
+              <span className="text-sm font-medium">
+                {botStatus.qrGenerated ? 'Sí' : 'No'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+          <div className="flex items-center space-x-3 mb-4">
+            <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+              <Activity className="w-6 h-6 text-blue-600" />
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900">Última Conexión</h3>
+              <p className="text-sm text-gray-500">Estado de la sesión</p>
+            </div>
+          </div>
+          
+          <div className="space-y-2">
+            <div className="flex justify-between">
+              <span className="text-sm text-gray-600">Fecha:</span>
+              <span className="text-sm font-medium">
+                {botStatus.lastConnection 
+                  ? new Date(botStatus.lastConnection).toLocaleDateString('es-ES')
+                  : 'Nunca'
+                }
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-sm text-gray-600">Hora:</span>
+              <span className="text-sm font-medium">
+                {botStatus.lastConnection 
+                  ? new Date(botStatus.lastConnection).toLocaleTimeString('es-ES')
+                  : '-'
+                }
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+          <div className="flex items-center space-x-3 mb-4">
+            <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+              <QrCode className="w-6 h-6 text-purple-600" />
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900">Código QR</h3>
+              <p className="text-sm text-gray-500">Estado de autenticación</p>
+            </div>
+          </div>
+          
+          <div className="space-y-2">
+            <div className="flex justify-between">
+              <span className="text-sm text-gray-600">Disponible:</span>
+              <span className="text-sm font-medium">
+                {botStatus.hasQR ? 'Sí' : 'No'}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-sm text-gray-600">Generado:</span>
+              <span className="text-sm font-medium">
+                {botStatus.qrGenerated ? 'Sí' : 'No'}
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Controles del bot */}
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-8">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Controles del Bot</h2>
+        
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <button
+            onClick={handleGenerateQR}
+            disabled={loading}
+            className="flex items-center justify-center space-x-2 bg-blue-500 text-white px-6 py-3 rounded-lg hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            <RefreshCw className={`w-5 h-5 ${loading ? 'animate-spin' : ''}`} />
+            <span>{loading ? 'Generando...' : 'Regenerar QR'}</span>
+          </button>
+          
+          <button
+            onClick={handleDisconnect}
+            className="flex items-center justify-center space-x-2 bg-red-500 text-white px-6 py-3 rounded-lg hover:bg-red-600 transition-colors"
+          >
+            <Power className="w-5 h-5" />
+            <span>Desconectar Bot</span>
+          </button>
+          
+          <button
+            onClick={fetchBotStatus}
+            className="flex items-center justify-center space-x-2 bg-green-500 text-white px-6 py-3 rounded-lg hover:bg-green-600 transition-colors"
+          >
+            <Activity className="w-5 h-5" />
+            <span>Actualizar Estado</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Código QR */}
+      {botStatus.hasQR && (
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+          <h2 className="text-xl font-semibold text-gray-900 mb-4">Código QR</h2>
+          <div className="flex justify-center">
+            <img 
+              src={botStatus.qr} 
+              alt="Código QR de WhatsApp" 
+              className="max-w-xs border border-gray-200 rounded-lg"
+            />
+          </div>
+          <p className="text-center text-sm text-gray-600 mt-4">
+            Escanea este código QR con WhatsApp para conectar tu dispositivo
+          </p>
+        </div>
+      )}
+
+      {/* Información del sistema */}
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Información del Sistema</h2>
+        
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <h3 className="text-lg font-medium text-gray-900 mb-3">Estado Actual</h3>
+            <div className="space-y-2">
+              <div className="flex justify-between">
+                <span className="text-sm text-gray-600">Estado:</span>
+                <span className={`text-sm px-2 py-1 rounded-full ${getStatusColor(botStatus.status)}`}>
+                  {getStatusText(botStatus.status)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-sm text-gray-600">Bot Listo:</span>
+                <span className={`text-sm px-2 py-1 rounded-full ${
+                  botStatus.botReady ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'
+                }`}>
+                  {botStatus.botReady ? 'Sí' : 'No'}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-sm text-gray-600">QR Disponible:</span>
+                <span className={`text-sm px-2 py-1 rounded-full ${
+                  botStatus.hasQR ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
+                }`}>
+                  {botStatus.hasQR ? 'Sí' : 'No'}
+                </span>
+              </div>
+            </div>
+          </div>
+          
+          <div>
+            <h3 className="text-lg font-medium text-gray-900 mb-3">Última Actualización</h3>
+            <div className="space-y-2">
+              <div className="flex justify-between">
+                <span className="text-sm text-gray-600">Timestamp:</span>
+                <span className="text-sm font-medium">
+                  {new Date().toLocaleString('es-ES')}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-sm text-gray-600">Intervalo:</span>
+                <span className="text-sm font-medium">5 segundos</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+export default BotStatus

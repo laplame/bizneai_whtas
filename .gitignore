@@ -1,0 +1,11 @@
+node_modules
+.wwebjs_auth
+.wwebjs_cache
+.wwebjs_auth_config.json
+.wwebjs_auth_config.json
+auth_info_baileys
+auth_info_baileys_debug
+.env
+frontend/node_modules
+frontend/.env
+
