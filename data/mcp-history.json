@@ -1,0 +1,130 @@
+[
+  {
+    "id": "mcp_1755483233580_wa525hap0",
+    "timestamp": "2025-08-18T02:13:53.580Z",
+    "userId": null,
+    "userPhone": "+1122334455",
+    "userName": "Carlos López",
+    "interactionType": "voice",
+    "inputContent": "Quiero comprar el producto Y",
+    "inputFormat": "audio",
+    "mcpRequest": {
+      "action": "purchase",
+      "productId": "Y",
+      "quantity": 1
+    },
+    "mcpResponse": {
+      "success": false,
+      "error": "Producto agotado"
+    },
+    "mcpStatus": "error",
+    "mcpError": "Producto no disponible para compra",
+    "processingTime": 1200,
+    "aiProvider": "openai",
+    "transcriptionResult": "Quiero comprar el producto Y",
+    "contextUnderstanding": "Usuario intenta comprar producto agotado",
+    "shopAction": "purchase",
+    "shopResponse": "Producto no disponible",
+    "outputFormat": "text",
+    "outputContent": "Lo sentimos, el producto Y está agotado",
+    "sessionId": null,
+    "metadata": {},
+    "tags": [
+      "purchase",
+      "out_of_stock",
+      "voice"
+    ],
+    "priority": "normal",
+    "status": "active"
+  },
+  {
+    "id": "mcp_1755483233577_27sgo51sa",
+    "timestamp": "2025-08-18T02:13:53.577Z",
+    "userId": null,
+    "userPhone": "+0987654321",
+    "userName": "María García",
+    "interactionType": "text",
+    "inputContent": "¿Cuál es el precio del producto X?",
+    "inputFormat": "text",
+    "mcpRequest": {
+      "action": "inquiry",
+      "productId": "X",
+      "type": "price"
+    },
+    "mcpResponse": {
+      "success": true,
+      "price": 150,
+      "currency": "USD"
+    },
+    "mcpStatus": "success",
+    "mcpError": null,
+    "processingTime": 800,
+    "aiProvider": "gemini",
+    "transcriptionResult": null,
+    "contextUnderstanding": "Usuario consulta precio de producto específico",
+    "shopAction": "inquiry",
+    "shopResponse": "El producto X cuesta $150 USD",
+    "outputFormat": "text",
+    "outputContent": "El producto X tiene un precio de $150 USD",
+    "sessionId": null,
+    "metadata": {},
+    "tags": [
+      "inquiry",
+      "price",
+      "text"
+    ],
+    "priority": "normal",
+    "status": "active"
+  },
+  {
+    "id": "mcp_1755483233571_zoq9hjelb",
+    "timestamp": "2025-08-18T02:13:53.571Z",
+    "userId": null,
+    "userPhone": "+1234567890",
+    "userName": "Juan Pérez",
+    "interactionType": "voice",
+    "inputContent": "Hola, quiero buscar un producto",
+    "inputFormat": "audio",
+    "mcpRequest": {
+      "action": "search",
+      "query": "producto",
+      "filters": {
+        "category": "electronics"
+      }
+    },
+    "mcpResponse": {
+      "success": true,
+      "results": [
+        {
+          "id": 1,
+          "name": "Producto 1",
+          "price": 100
+        },
+        {
+          "id": 2,
+          "name": "Producto 2",
+          "price": 200
+        }
+      ]
+    },
+    "mcpStatus": "success",
+    "mcpError": null,
+    "processingTime": 1500,
+    "aiProvider": "openai",
+    "transcriptionResult": "Hola, quiero buscar un producto",
+    "contextUnderstanding": "Usuario busca productos en la categoría de electrónicos",
+    "shopAction": "search",
+    "shopResponse": "Se encontraron 2 productos",
+    "outputFormat": "text",
+    "outputContent": "Aquí tienes los productos encontrados...",
+    "sessionId": null,
+    "metadata": {},
+    "tags": [
+      "search",
+      "electronics",
+      "voice"
+    ],
+    "priority": "normal",
+    "status": "active"
+  }
+]

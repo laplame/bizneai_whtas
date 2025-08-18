@@ -3,154 +3,37 @@ import { NavLink } from 'react-router-dom'
 import { 
   Home, 
   MessageSquare, 
-  Activity, 
-  Settings, 
   Bot,
-  Users,
-  Building,
-  Target,
-  BarChart3,
-  FileText,
-  Shield,
-  UserCheck
+  History,
+  Mic,
+  Image,
+  FileText
 } from 'lucide-react'
-import { hasPermission, USER_PERMISSIONS } from '../types/auth'
 
-const Sidebar = ({ userRole = 'agent' }) => {
-  // Navegación basada en roles y permisos
-  const getNavItems = () => {
-    const baseItems = [
-      { 
-        path: '/', 
-        icon: Home, 
-        label: 'Dashboard',
-        permission: USER_PERMISSIONS.VIEW_ANALYTICS
-      }
-    ]
-
-    // Bot de WhatsApp
-    if (hasPermission(userRole, USER_PERMISSIONS.VIEW_BOT_STATUS)) {
-      baseItems.push(
-        { 
-          path: '/bot', 
-          icon: Bot, 
-          label: 'Estado del Bot',
-          permission: USER_PERMISSIONS.VIEW_BOT_STATUS
-        }
-      )
+const Sidebar = ({ userRole = 'admin' }) => {
+  // Navegación simplificada
+  const navItems = [
+    { 
+      path: '/', 
+      icon: Home, 
+      label: 'Dashboard'
+    },
+    { 
+      path: '/bot', 
+      icon: Bot, 
+      label: 'Estado del Bot'
+    },
+    { 
+      path: '/messages', 
+      icon: MessageSquare, 
+      label: 'Editor de Mensajes'
+    },
+    { 
+      path: '/history', 
+      icon: History, 
+      label: 'Historial de Mensajes'
     }
-
-    if (hasPermission(userRole, USER_PERMISSIONS.MANAGE_MESSAGES)) {
-      baseItems.push(
-        { 
-          path: '/messages', 
-          icon: MessageSquare, 
-          label: 'Editor de Mensajes',
-          permission: USER_PERMISSIONS.MANAGE_MESSAGES
-        }
-      )
-    }
-
-    // CRM - Leads
-    if (hasPermission(userRole, USER_PERMISSIONS.MANAGE_LEADS)) {
-      baseItems.push(
-        { 
-          path: '/leads', 
-          icon: Target, 
-          label: 'Leads',
-          permission: USER_PERMISSIONS.MANAGE_LEADS
-        }
-      )
-    }
-
-    // CRM - Clientes
-    if (hasPermission(userRole, USER_PERMISSIONS.MANAGE_CUSTOMERS)) {
-      baseItems.push(
-        { 
-          path: '/customers', 
-          icon: Users, 
-          label: 'Clientes',
-          permission: USER_PERMISSIONS.MANAGE_CUSTOMERS
-        }
-      )
-    }
-
-    // CRM - Oportunidades
-    if (hasPermission(userRole, USER_PERMISSIONS.MANAGE_OPPORTUNITIES)) {
-      baseItems.push(
-        { 
-          path: '/opportunities', 
-          icon: Building, 
-          label: 'Oportunidades',
-          permission: USER_PERMISSIONS.MANAGE_OPPORTUNITIES
-        }
-      )
-    }
-
-    // CRM - Empresas
-    if (hasPermission(userRole, USER_PERMISSIONS.MANAGE_CUSTOMERS)) {
-      baseItems.push(
-        { 
-          path: '/companies', 
-          icon: Building, 
-          label: 'Empresas',
-          permission: USER_PERMISSIONS.MANAGE_CUSTOMERS
-        }
-      )
-    }
-
-    // Analíticas
-    if (hasPermission(userRole, USER_PERMISSIONS.VIEW_ANALYTICS)) {
-      baseItems.push(
-        { 
-          path: '/analytics', 
-          icon: BarChart3, 
-          label: 'Analíticas',
-          permission: USER_PERMISSIONS.VIEW_ANALYTICS
-        }
-      )
-    }
-
-    // Reportes
-    if (hasPermission(userRole, USER_PERMISSIONS.EXPORT_DATA)) {
-      baseItems.push(
-        { 
-          path: '/reports', 
-          icon: FileText, 
-          label: 'Reportes',
-          permission: USER_PERMISSIONS.EXPORT_DATA
-        }
-      )
-    }
-
-    // Gestión de usuarios (solo admin)
-    if (hasPermission(userRole, USER_PERMISSIONS.MANAGE_USERS)) {
-      baseItems.push(
-        { 
-          path: '/users', 
-          icon: UserCheck, 
-          label: 'Usuarios',
-          permission: USER_PERMISSIONS.MANAGE_USERS
-        }
-      )
-    }
-
-    // Configuración del sistema
-    if (hasPermission(userRole, USER_PERMISSIONS.MANAGE_SETTINGS)) {
-      baseItems.push(
-        { 
-          path: '/settings', 
-          icon: Settings, 
-          label: 'Configuración',
-          permission: USER_PERMISSIONS.MANAGE_SETTINGS
-        }
-      )
-    }
-
-    return baseItems.filter(item => hasPermission(userRole, item.permission))
-  }
-
-  const navItems = getNavItems()
+  ]
 
   return (
     <div className="w-64 bg-white shadow-lg border-r border-gray-200">
@@ -169,7 +52,7 @@ const Sidebar = ({ userRole = 'agent' }) => {
         <div className="mb-6 p-4 bg-gray-50 rounded-lg">
           <div className="flex items-center space-x-3">
             <div className="w-8 h-8 bg-blue-500 rounded-full flex items-center justify-center">
-              <UserCheck className="w-4 h-4 text-white" />
+              <span className="text-white text-sm font-medium">U</span>
             </div>
             <div>
               <p className="text-sm font-medium text-gray-900">Usuario Actual</p>
@@ -188,14 +71,38 @@ const Sidebar = ({ userRole = 'agent' }) => {
                   isActive
                     ? 'bg-green-50 text-green-700 border-r-2 border-green-500'
                     : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
-                }`
-              }
+                }`}
             >
               <item.icon className="w-5 h-5" />
               <span className="font-medium">{item.label}</span>
             </NavLink>
           ))}
         </nav>
+
+        {/* Tipos de mensajes */}
+        <div className="mt-8">
+          <h3 className="text-sm font-medium text-gray-500 uppercase tracking-wider mb-3">
+            Tipos de Mensajes
+          </h3>
+          <div className="space-y-2">
+            <div className="flex items-center space-x-3 px-3 py-2 text-sm text-gray-600">
+              <Mic className="w-4 h-4 text-blue-500" />
+              <span>Audio</span>
+            </div>
+            <div className="flex items-center space-x-3 px-3 py-2 text-sm text-gray-600">
+              <MessageSquare className="w-4 h-4 text-green-500" />
+              <span>Texto</span>
+            </div>
+            <div className="flex items-center space-x-3 px-3 py-2 text-sm text-gray-600">
+              <Image className="w-4 h-4 text-purple-500" />
+              <span>Imágenes</span>
+            </div>
+            <div className="flex items-center space-x-3 px-3 py-2 text-sm text-gray-600">
+              <FileText className="w-4 h-4 text-orange-500" />
+              <span>Archivos</span>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div className="absolute bottom-6 left-6 right-6">

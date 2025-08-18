@@ -4,8 +4,7 @@ import Sidebar from './components/Sidebar'
 import Dashboard from './pages/Dashboard'
 import MessageEditor from './pages/MessageEditor'
 import BotStatus from './pages/BotStatus'
-import Settings from './pages/Settings'
-import Leads from './pages/Leads'
+import MessageHistory from './pages/MessageHistory'
 
 function App() {
   // Por ahora usamos un rol por defecto, luego se conectará con autenticación
@@ -19,8 +18,7 @@ function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/messages" element={<MessageEditor />} />
           <Route path="/bot" element={<BotStatus />} />
-          <Route path="/leads" element={<Leads />} />
-          <Route path="/settings" element={<Settings />} />
+          <Route path="/history" element={<MessageHistory />} />
         </Routes>
       </main>
     </div>

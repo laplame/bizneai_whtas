@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { Activity, Wifi, WifiOff, RefreshCw, Power, QrCode } from 'lucide-react'
+import { Activity, Wifi, WifiOff, RefreshCw, Power, QrCode, Play, Square, ExternalLink } from 'lucide-react'
 import axios from 'axios'
 
 const BotStatus = () => {
@@ -9,13 +9,24 @@ const BotStatus = () => {
     lastConnection: null,
     hasQR: false,
     botReady: false,
-    qrGenerated: false
+    qrGenerated: false,
+    viteStatus: 'stopped',
+    vitePort: 5173
+  })
+  const [viteStatus, setViteStatus] = useState({
+    status: 'stopped',
+    port: 5173,
+    url: 'http://localhost:5173'
   })
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
     fetchBotStatus()
-    const interval = setInterval(fetchBotStatus, 5000)
+    fetchViteStatus()
+    const interval = setInterval(() => {
+      fetchBotStatus()
+      fetchViteStatus()
+    }, 5000)
     return () => clearInterval(interval)
   }, [])
 
@@ -25,6 +36,15 @@ const BotStatus = () => {
       setBotStatus(response.data)
     } catch (error) {
       console.error('Error fetching bot status:', error)
+    }
+  }
+
+  const fetchViteStatus = async () => {
+    try {
+      const response = await axios.get('/api/vite/status')
+      setViteStatus(response.data)
+    } catch (error) {
+      console.error('Error fetching Vite status:', error)
     }
   }
 
@@ -45,8 +65,37 @@ const BotStatus = () => {
       try {
         await axios.post('/api/disconnect')
         await fetchBotStatus()
+        await fetchViteStatus()
       } catch (error) {
         console.error('Error disconnecting bot:', error)
+      }
+    }
+  }
+
+  const handleStartVite = async () => {
+    try {
+      await axios.post('/api/vite/start')
+      alert('Vite iniciado exitosamente')
+      setTimeout(() => {
+        fetchViteStatus()
+      }, 2000)
+    } catch (error) {
+      console.error('Error starting Vite:', error)
+      alert('Error iniciando Vite')
+    }
+  }
+
+  const handleStopVite = async () => {
+    if (confirm('¿Estás seguro de que quieres detener Vite?')) {
+      try {
+        await axios.post('/api/vite/stop')
+        alert('Vite detenido exitosamente')
+        setTimeout(() => {
+          fetchViteStatus()
+        }, 2000)
+      } catch (error) {
+        console.error('Error stopping Vite:', error)
+        alert('Error deteniendo Vite')
       }
     }
   }
@@ -90,15 +139,37 @@ const BotStatus = () => {
     }
   }
 
+  const getViteStatusColor = (status) => {
+    switch (status) {
+      case 'running':
+        return 'text-green-600 bg-green-100'
+      case 'stopped':
+        return 'text-red-600 bg-red-100'
+      default:
+        return 'text-gray-600 bg-gray-100'
+    }
+  }
+
+  const getViteStatusText = (status) => {
+    switch (status) {
+      case 'running':
+        return 'Ejecutándose'
+      case 'stopped':
+        return 'Detenido'
+      default:
+        return 'Desconocido'
+    }
+  }
+
   return (
     <div className="p-8">
       <div className="mb-8">
         <h1 className="text-3xl font-bold text-gray-900 mb-2">Estado del Bot</h1>
-        <p className="text-gray-600">Monitorea y controla el estado de tu bot de WhatsApp</p>
+        <p className="text-gray-600">Monitorea y controla el estado de tu bot de WhatsApp y Vite</p>
       </div>
 
       {/* Estado principal */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6 mb-8">
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
           <div className="flex items-center space-x-3 mb-4">
             <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${
@@ -189,6 +260,37 @@ const BotStatus = () => {
             </div>
           </div>
         </div>
+
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
+          <div className="flex items-center space-x-3 mb-4">
+            <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${
+              viteStatus.status === 'running' ? 'bg-green-100' : 'bg-gray-100'
+            }`}>
+              <Activity className="w-6 h-6 text-green-600" />
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900">Estado de Vite</h3>
+              <p className={`text-sm px-2 py-1 rounded-full inline-block ${getViteStatusColor(viteStatus.status)}`}>
+                {getViteStatusText(viteStatus.status)}
+              </p>
+            </div>
+          </div>
+          
+          <div className="space-y-2">
+            <div className="flex justify-between">
+              <span className="text-sm text-gray-600">Puerto:</span>
+              <span className="text-sm font-medium">{viteStatus.port}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-sm text-gray-600">URL:</span>
+              <span className="text-sm font-medium text-blue-600">
+                <a href={viteStatus.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                  {viteStatus.port}
+                </a>
+              </span>
+            </div>
+          </div>
+        </div>
       </div>
 
       {/* Controles del bot */}
@@ -223,6 +325,51 @@ const BotStatus = () => {
         </div>
       </div>
 
+      {/* Controles de Vite */}
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-8">
+        <h2 className="text-xl font-semibold text-gray-900 mb-4">Controles de Vite</h2>
+        
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {viteStatus.status === 'stopped' ? (
+            <button
+              onClick={handleStartVite}
+              className="flex items-center justify-center space-x-2 bg-green-500 text-white px-6 py-3 rounded-lg hover:bg-green-600 transition-colors"
+            >
+              <Play className="w-5 h-5" />
+              <span>Iniciar Vite</span>
+            </button>
+          ) : (
+            <button
+              onClick={handleStopVite}
+              className="flex items-center justify-center space-x-2 bg-red-500 text-white px-6 py-3 rounded-lg hover:bg-red-600 transition-colors"
+            >
+              <Square className="w-5 h-5" />
+              <span>Detener Vite</span>
+            </button>
+          )}
+          
+          {viteStatus.status === 'running' && (
+            <a
+              href={viteStatus.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center justify-center space-x-2 bg-blue-500 text-white px-6 py-3 rounded-lg hover:bg-blue-600 transition-colors"
+            >
+              <ExternalLink className="w-5 h-5" />
+              <span>Abrir Frontend</span>
+            </a>
+          )}
+          
+          <button
+            onClick={fetchViteStatus}
+            className="flex items-center justify-center space-x-2 bg-purple-500 text-white px-6 py-3 rounded-lg hover:bg-purple-600 transition-colors"
+          >
+            <Activity className="w-5 h-5" />
+            <span>Actualizar Estado</span>
+          </button>
+        </div>
+      </div>
+
       {/* Código QR */}
       {botStatus.hasQR && (
         <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
@@ -246,7 +393,7 @@ const BotStatus = () => {
         
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           <div>
-            <h3 className="text-lg font-medium text-gray-900 mb-3">Estado Actual</h3>
+            <h3 className="text-lg font-medium text-gray-900 mb-3">Estado del Bot</h3>
             <div className="space-y-2">
               <div className="flex justify-between">
                 <span className="text-sm text-gray-600">Estado:</span>
@@ -274,17 +421,25 @@ const BotStatus = () => {
           </div>
           
           <div>
-            <h3 className="text-lg font-medium text-gray-900 mb-3">Última Actualización</h3>
+            <h3 className="text-lg font-medium text-gray-900 mb-3">Estado de Vite</h3>
             <div className="space-y-2">
               <div className="flex justify-between">
-                <span className="text-sm text-gray-600">Timestamp:</span>
-                <span className="text-sm font-medium">
-                  {new Date().toLocaleString('es-ES')}
+                <span className="text-sm text-gray-600">Estado:</span>
+                <span className={`text-sm px-2 py-1 rounded-full ${getViteStatusColor(viteStatus.status)}`}>
+                  {getViteStatusText(viteStatus.status)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-sm text-gray-600">Intervalo:</span>
-                <span className="text-sm font-medium">5 segundos</span>
+                <span className="text-sm text-gray-600">Puerto:</span>
+                <span className="text-sm font-medium">{viteStatus.port}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-sm text-gray-600">URL:</span>
+                <span className="text-sm font-medium text-blue-600">
+                  <a href={viteStatus.url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+                    {viteStatus.url}
+                  </a>
+                </span>
               </div>
             </div>
           </div>

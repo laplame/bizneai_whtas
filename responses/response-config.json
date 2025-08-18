@@ -1,0 +1,10 @@
+{
+  "noAiProvider": {
+    "audio": "no-ai-provider.wav",
+    "text": "Aún no se ha agregado un proveedor de AI para este servicio. Favor de contactar a su agente de ventas de BizneAI.",
+    "type": "error",
+    "category": "service_unavailable",
+    "timestamp": "2025-08-18T01:59:00.326Z",
+    "description": "Respuesta cuando no hay proveedor de AI configurado"
+  }
+}
