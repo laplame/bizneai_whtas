@@ -18,3 +18,15 @@ node_modules/@ffmpeg/
 # Archivos de configuración con secretos
 .env.backup
 .env
+
+# Archivos grandes y binarios
+node_modules/
+frontend/node_modules/
+public/ffmpeg/
+*.wasm
+*.dylib
+*.framework
+*.app
+*.pak
+*.dat
+*.bin
