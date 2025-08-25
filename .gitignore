@@ -14,3 +14,7 @@ frontend/.env
 public/ffmpeg/
 node_modules/@ffmpeg/
 *.wasm
+
+# Archivos de configuración con secretos
+.env.backup
+.env
