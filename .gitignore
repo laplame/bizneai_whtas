@@ -10,3 +10,7 @@ frontend/node_modules
 frontend/.env
 
  
+# Archivos grandes de FFmpeg
+public/ffmpeg/
+node_modules/@ffmpeg/
+*.wasm
