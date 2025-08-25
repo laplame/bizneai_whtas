@@ -7,7 +7,9 @@ import {
   History,
   Mic,
   Image,
-  FileText
+  FileText,
+  Users,
+  Zap
 } from 'lucide-react'
 
 const Sidebar = ({ userRole = 'admin' }) => {
@@ -29,9 +31,19 @@ const Sidebar = ({ userRole = 'admin' }) => {
       label: 'Editor de Mensajes'
     },
     { 
+      path: '/auto-responses', 
+      icon: Zap, 
+      label: 'Respuestas Automáticas'
+    },
+    { 
       path: '/history', 
       icon: History, 
       label: 'Historial de Mensajes'
+    },
+    { 
+      path: '/chats', 
+      icon: Users, 
+      label: 'Chats Activos'
     }
   ]
 

@@ -1,11 +1,7 @@
-const ffmpeg = require('fluent-ffmpeg');
-const ffmpegInstaller = require('@ffmpeg-installer/ffmpeg');
+const { createFFmpeg, fetchFile } = require('@ffmpeg/ffmpeg');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
-
-// Configurar FFmpeg
-ffmpeg.setFfmpegPath(ffmpegInstaller.path);
 
 // Configuración de Whisper local
 const WHISPER_CONFIG = {
@@ -17,114 +13,134 @@ const WHISPER_CONFIG = {
     channels: 1
 };
 
-// Función para convertir audio a formato compatible con Whisper
+// Función para convertir audio a formato compatible con Whisper usando @ffmpeg/ffmpeg
 async function convertAudioForWhisper(audioBuffer, inputFormat = 'ogg') {
-    return new Promise((resolve, reject) => {
-        const tempDir = path.join(__dirname, '../temp');
-        const inputFile = path.join(tempDir, `input_${Date.now()}.${inputFormat}`);
-        const outputFile = path.join(tempDir, `output_${Date.now()}.wav`);
+    try {
+        const ffmpeg = createFFmpeg({ 
+            log: true,
+            corePath: '/ffmpeg/ffmpeg-core.js'
+        });
         
-        // Crear directorio temporal si no existe
+        // Cargar FFmpeg
+        await ffmpeg.load();
+        
+        const tempDir = path.join(__dirname, '../temp');
         if (!fs.existsSync(tempDir)) {
             fs.mkdirSync(tempDir, { recursive: true });
         }
+        
+        const inputFile = `input_${Date.now()}.${inputFormat}`;
+        const outputFile = `output_${Date.now()}.wav`;
         
         // Escribir buffer de audio a archivo temporal
-        fs.writeFileSync(inputFile, audioBuffer);
+        const inputPath = path.join(tempDir, inputFile);
+        fs.writeFileSync(inputPath, audioBuffer);
         
-        // Convertir audio usando FFmpeg con configuración robusta
-        ffmpeg(inputFile)
-            .audioChannels(WHISPER_CONFIG.channels)
-            .audioFrequency(WHISPER_CONFIG.sampleRate)
-            .audioCodec('pcm_s16le')
-            .format(WHISPER_CONFIG.audioFormat)
-            .on('start', (commandLine) => {
-                console.log('🎵 FFmpeg iniciado:', commandLine);
-            })
-            .on('progress', (progress) => {
-                console.log('📊 Progreso FFmpeg:', progress.percent + '%');
-            })
-            .on('end', () => {
-                try {
-                    // Leer archivo convertido
-                    if (fs.existsSync(outputFile)) {
-                        const convertedBuffer = fs.readFileSync(outputFile);
-                        
-                        // Limpiar archivos temporales
-                        try {
-                            if (fs.existsSync(inputFile)) fs.unlinkSync(inputFile);
-                            if (fs.existsSync(outputFile)) fs.unlinkSync(outputFile);
-                        } catch (error) {
-                            console.log('⚠️ No se pudieron limpiar archivos temporales:', error.message);
-                        }
-                        
-                        resolve(convertedBuffer);
-                    } else {
-                        reject(new Error('Archivo de salida no encontrado'));
-                    }
-                } catch (error) {
-                    reject(new Error(`Error leyendo archivo convertido: ${error.message}`));
-                }
-            })
-            .on('error', (error) => {
-                // Limpiar archivos en caso de error
-                try {
-                    if (fs.existsSync(inputFile)) fs.unlinkSync(inputFile);
-                    if (fs.existsSync(outputFile)) fs.unlinkSync(outputFile);
-                } catch (cleanupError) {
-                    console.log('⚠️ Error limpiando archivos:', cleanupError.message);
-                }
-                
-                reject(new Error(`Error convirtiendo audio: ${error.message}`));
-            })
-            .save(outputFile);
-    });
+        // Leer archivo como Blob
+        const inputBlob = await fetchFile(inputPath);
+        
+        // Escribir archivo de entrada
+        ffmpeg.FS('writeFile', inputFile, inputBlob);
+        
+        // Ejecutar conversión
+        await ffmpeg.run(
+            '-i', inputFile,
+            '-ac', WHISPER_CONFIG.channels.toString(),
+            '-ar', WHISPER_CONFIG.sampleRate.toString(),
+            '-acodec', 'pcm_s16le',
+            '-f', WHISPER_CONFIG.audioFormat,
+            outputFile
+        );
+        
+        // Leer archivo de salida
+        const outputData = ffmpeg.FS('readFile', outputFile);
+        const outputBuffer = Buffer.from(outputData);
+        
+        // Limpiar archivos temporales
+        try {
+            if (fs.existsSync(inputPath)) fs.unlinkSync(inputPath);
+            ffmpeg.FS('unlink', inputFile);
+            ffmpeg.FS('unlink', outputFile);
+        } catch (error) {
+            console.log('⚠️ No se pudieron limpiar archivos temporales:', error.message);
+        }
+        
+        return outputBuffer;
+        
+    } catch (error) {
+        console.error('❌ Error convirtiendo audio con @ffmpeg/ffmpeg:', error);
+        throw new Error(`Error convirtiendo audio: ${error.message}`);
+    }
 }
 
-// Función para extraer metadatos del audio
+// Función para extraer metadatos del audio usando @ffmpeg/ffmpeg
 async function extractAudioMetadata(audioBuffer, filename) {
-    return new Promise((resolve, reject) => {
-        const tempFile = path.join(__dirname, '../temp', `meta_${Date.now()}.ogg`);
-        const tempDir = path.join(__dirname, '../temp');
+    try {
+        const ffmpeg = createFFmpeg({ 
+            log: true,
+            corePath: '/ffmpeg/ffmpeg-core.js'
+        });
         
+        // Cargar FFmpeg
+        await ffmpeg.load();
+        
+        const tempDir = path.join(__dirname, '../temp');
         if (!fs.existsSync(tempDir)) {
             fs.mkdirSync(tempDir, { recursive: true });
         }
         
-        fs.writeFileSync(tempFile, audioBuffer);
+        const tempFile = `meta_${Date.now()}.ogg`;
+        const tempPath = path.join(tempDir, tempFile);
+        fs.writeFileSync(tempPath, audioBuffer);
         
-        // Usar ffprobe con configuración correcta
-        const ffprobePath = ffmpegInstaller.path.replace('ffmpeg', 'ffprobe');
+        // Leer archivo como Blob
+        const inputBlob = await fetchFile(tempPath);
         
-        ffmpeg.ffprobe(tempFile, { ffprobePath }, (error, metadata) => {
-            try {
-                fs.unlinkSync(tempFile);
-            } catch (cleanupError) {
-                console.log('⚠️ No se pudo limpiar archivo temporal:', cleanupError.message);
+        // Escribir archivo de entrada
+        ffmpeg.FS('writeFile', tempFile, inputBlob);
+        
+        // Ejecutar ffprobe para obtener metadatos
+        await ffmpeg.run(
+            '-i', tempFile,
+            '-f', 'null',
+            '-'
+        );
+        
+        // Limpiar archivo temporal
+        try {
+            if (fs.existsSync(tempPath)) {
+                fs.unlinkSync(tempPath);
             }
-            
-            if (error) {
-                // Si falla ffprobe, usar metadatos básicos
-                console.log('⚠️ FFprobe falló, usando metadatos básicos:', error.message);
-                resolve({
-                    format: 'unknown',
-                    duration: '0',
-                    size: audioBuffer.length,
-                    bitrate: '0',
-                    filename: filename
-                });
-                return;
-            }
-            
-            resolve({
-                format: metadata.format?.format_name || 'unknown',
-                duration: metadata.format?.duration || '0',
-                size: metadata.format?.size || audioBuffer.length,
-                bitrate: metadata.format?.bit_rate || '0',
-                filename: filename
-            });
-        });
-    });
+            ffmpeg.FS('unlink', tempFile);
+        } catch (error) {
+            console.log('⚠️ No se pudo limpiar archivo temporal:', error.message);
+        }
+        
+        // Retornar metadatos básicos (ya que ffprobe no está disponible en @ffmpeg/ffmpeg)
+        return {
+            format: 'ogg',
+            duration: 0, // No podemos obtener duración sin ffprobe
+            size: audioBuffer.length,
+            bitrate: 0,
+            sampleRate: 0,
+            channels: 0,
+            codec: 'unknown'
+        };
+        
+    } catch (error) {
+        console.error('❌ Error obteniendo metadatos con @ffmpeg/ffmpeg:', error);
+        
+        // Retornar metadatos básicos en caso de error
+        return {
+            format: 'ogg',
+            duration: 0,
+            size: audioBuffer.length,
+            bitrate: 0,
+            sampleRate: 0,
+            channels: 0,
+            codec: 'unknown'
+        };
+    }
 }
 
 // Función para transcribir audio usando Whisper local (simulado por ahora)

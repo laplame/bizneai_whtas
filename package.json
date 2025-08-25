@@ -8,6 +8,7 @@
         "dev": "node server.js",
         "dev:clean": "node server.js --clean-sessions",
         "build:frontend": "cd frontend && npm run build",
+        "build:frontend:copy": "node build-frontend.js",
         "install:frontend": "cd frontend && npm install",
         "dev:frontend": "cd frontend && npm run dev",
         "whisper": "node whisper-server.js",
@@ -16,7 +17,9 @@
         "dev:all": "concurrently \"npm run dev\" \"npm run whisper:dev\"",
         "test:whisper": "node test-whisper.js",
         "create:test-audio": "node create-test-audio.js",
-        "example:whisper": "node example-usage.js"
+        "example:whisper": "node example-usage.js",
+        "download:ffmpeg": "node download-ffmpeg-core.js",
+        "postinstall": "npm run download:ffmpeg"
     },
     "keywords": [
         "whatsapp",
@@ -25,14 +28,17 @@
         "control"
     ],
     "dependencies": {
-        "@ffmpeg-installer/ffmpeg": "^1.1.0",
-        "audio-decode": "^1.4.0",
+        "@ffmpeg/core": "^0.11.0",
+        "@ffmpeg/ffmpeg": "^0.11.6",
+        "axios": "^1.11.0",
         "cors": "^2.8.5",
+        "dotenv": "^17.2.1",
         "express": "^5.1.0",
-        "fluent-ffmpeg": "^2.1.2",
+        "mongodb": "^6.18.0",
+        "mongoose": "^8.18.0",
         "multer": "^2.0.2",
-        "node-wav": "^0.0.2",
         "openai": "^5.12.2",
+        "puppeteer": "^24.17.0",
         "qrcode": "^1.5.3",
         "whatsapp-web.js": "^1.32.0"
     },
@@ -41,5 +47,8 @@
         "nodemon": "^3.1.10"
     },
     "author": "",
-    "license": "ISC"
+    "license": "ISC",
+    "engines": {
+        "node": ">=18.0.0"
+    }
 }

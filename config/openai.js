@@ -2,7 +2,7 @@ const OpenAI = require('openai');
 
 // Configuración de OpenAI
 const openai = new OpenAI({
-    apiKey: process.env.OPENAI_API_KEY || 'your-api-key-here',
+    apiKey: process.env.WHISPER_API_KEY || process.env.OPENAI_API_KEY || 'your-api-key-here',
     organization: process.env.OPENAI_ORG_ID, // Opcional
 });
 
@@ -95,9 +95,164 @@ async function getUsageStats() {
     }
 }
 
+// Función para convertir contexto de audio a JSON estructurado
+async function convertAudioContextToJSON(audioBuffer, filename = 'audio.ogg') {
+    try {
+        console.log('🔄 Convirtiendo contexto de audio a JSON estructurado...');
+        
+        // Primero transcribir el audio
+        const transcription = await transcribeAudioAutoLanguage(audioBuffer, filename);
+        
+        if (!transcription.success) {
+            throw new Error('Error en la transcripción: ' + transcription.error);
+        }
+
+        // Crear prompt para análisis del contexto
+        const prompt = `Analiza el siguiente mensaje de audio y genera un JSON estructurado con la siguiente información:
+
+Mensaje: "${transcription.text}"
+
+Genera un JSON con esta estructura:
+{
+    "intent": "intención principal del usuario",
+    "emotion": "emoción detectada (neutral, feliz, triste, enojado, etc.)",
+    "urgency": "nivel de urgencia (baja, media, alta)",
+    "topics": ["tema1", "tema2"],
+    "entities": ["entidad1", "entidad2"],
+    "language": "idioma detectado",
+    "confidence": 0.95,
+    "sentiment": "positivo/negativo/neutral",
+    "context": "contexto adicional relevante",
+    "action_required": "acción requerida si aplica"
+}
+
+Responde SOLO con el JSON válido, sin texto adicional.`;
+
+        // Usar GPT para analizar el contexto
+        const completion = await openai.chat.completions.create({
+            model: 'gpt-3.5-turbo',
+            messages: [
+                {
+                    role: 'system',
+                    content: 'Eres un asistente experto en análisis de contexto de mensajes de audio. Responde SOLO con JSON válido.'
+                },
+                {
+                    role: 'user',
+                    content: prompt
+                }
+            ],
+            temperature: 0.3,
+            max_tokens: 500
+        });
+
+        const jsonResponse = completion.choices[0].message.content;
+        
+        // Intentar parsear el JSON
+        let parsedContext;
+        try {
+            parsedContext = JSON.parse(jsonResponse);
+        } catch (parseError) {
+            console.warn('⚠️ Error parseando JSON, creando estructura básica');
+            parsedContext = {
+                intent: 'no_detectado',
+                emotion: 'neutral',
+                urgency: 'baja',
+                topics: [],
+                entities: [],
+                language: transcription.language || 'es',
+                confidence: 0.5,
+                sentiment: 'neutral',
+                context: transcription.text,
+                action_required: null
+            };
+        }
+
+        console.log('✅ Contexto convertido a JSON exitosamente');
+        return {
+            success: true,
+            transcription: transcription,
+            context: parsedContext,
+            rawJson: jsonResponse
+        };
+
+    } catch (error) {
+        console.error('❌ Error convirtiendo contexto a JSON:', error);
+        return {
+            success: false,
+            error: error.message,
+            transcription: null,
+            context: null
+        };
+    }
+}
+
+// Función para analizar sentimiento del audio
+async function analyzeAudioSentiment(audioBuffer, filename = 'audio.ogg') {
+    try {
+        console.log('😊 Analizando sentimiento del audio...');
+        
+        const transcription = await transcribeAudioAutoLanguage(audioBuffer, filename);
+        
+        if (!transcription.success) {
+            throw new Error('Error en la transcripción: ' + transcription.error);
+        }
+
+        const prompt = `Analiza el sentimiento del siguiente mensaje de audio y responde SOLO con un JSON:
+
+Mensaje: "${transcription.text}"
+
+JSON requerido:
+{
+    "sentiment": "positivo/negativo/neutral",
+    "confidence": 0.95,
+    "emotion": "emoción principal",
+    "tone": "tono del mensaje",
+    "intensity": "baja/media/alta"
+}`;
+
+        const completion = await openai.chat.completions.create({
+            model: 'gpt-3.5-turbo',
+            messages: [
+                {
+                    role: 'system',
+                    content: 'Eres un analizador de sentimientos. Responde SOLO con JSON válido.'
+                },
+                {
+                    role: 'user',
+                    content: prompt
+                }
+            ],
+            temperature: 0.2,
+            max_tokens: 200
+        });
+
+        const jsonResponse = completion.choices[0].message.content;
+        
+        try {
+            const parsedSentiment = JSON.parse(jsonResponse);
+            return {
+                success: true,
+                transcription: transcription,
+                sentiment: parsedSentiment
+            };
+        } catch (parseError) {
+            throw new Error('Error parseando análisis de sentimiento');
+        }
+
+    } catch (error) {
+        console.error('❌ Error analizando sentimiento:', error);
+        return {
+            success: false,
+            error: error.message
+        };
+    }
+}
+
 module.exports = {
     openai,
     transcribeAudio,
     transcribeAudioAutoLanguage,
-    getUsageStats
+    getUsageStats,
+    convertAudioContextToJSON,
+    analyzeAudioSentiment
 };

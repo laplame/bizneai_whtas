@@ -5,6 +5,8 @@ import Dashboard from './pages/Dashboard'
 import MessageEditor from './pages/MessageEditor'
 import BotStatus from './pages/BotStatus'
 import MessageHistory from './pages/MessageHistory'
+import ActiveChatsPage from './pages/ActiveChatsPage'
+import AutoResponsePage from './pages/AutoResponsePage'
 
 function App() {
   // Por ahora usamos un rol por defecto, luego se conectará con autenticación
@@ -19,6 +21,8 @@ function App() {
           <Route path="/messages" element={<MessageEditor />} />
           <Route path="/bot" element={<BotStatus />} />
           <Route path="/history" element={<MessageHistory />} />
+          <Route path="/chats" element={<ActiveChatsPage />} />
+          <Route path="/auto-responses" element={<AutoResponsePage />} />
         </Routes>
       </main>
     </div>

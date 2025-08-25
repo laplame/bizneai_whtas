@@ -674,6 +674,80 @@ const MessageHistory = () => {
                                     </div>
                                 )}
                                 
+                                {selectedInteraction.context && (
+                                    <div>
+                                        <label className="block text-sm font-medium text-gray-700">Análisis de Contexto</label>
+                                        <div className="mt-1 bg-gray-50 p-3 rounded">
+                                            <div className="grid grid-cols-2 gap-3 text-sm">
+                                                <div>
+                                                    <span className="font-medium text-gray-600">Intención:</span>
+                                                    <span className="ml-2 text-gray-900">{selectedInteraction.context.intent || 'N/A'}</span>
+                                                </div>
+                                                <div>
+                                                    <span className="font-medium text-gray-600">Emoción:</span>
+                                                    <span className="ml-2 text-gray-900">{selectedInteraction.context.emotion || 'N/A'}</span>
+                                                </div>
+                                                <div>
+                                                    <span className="font-medium text-gray-600">Urgencia:</span>
+                                                    <span className="ml-2 text-gray-900">{selectedInteraction.context.urgency || 'N/A'}</span>
+                                                </div>
+                                                <div>
+                                                    <span className="font-medium text-gray-600">Sentimiento:</span>
+                                                    <span className="ml-2 text-gray-900">{selectedInteraction.context.sentiment || 'N/A'}</span>
+                                                </div>
+                                                <div>
+                                                    <span className="font-medium text-gray-600">Confianza:</span>
+                                                    <span className="ml-2 text-gray-900">{(selectedInteraction.context.confidence * 100).toFixed(1)}%</span>
+                                                </div>
+                                                <div>
+                                                    <span className="font-medium text-gray-600">Idioma:</span>
+                                                    <span className="ml-2 text-gray-900">{selectedInteraction.context.language || 'N/A'}</span>
+                                                </div>
+                                            </div>
+                                            
+                                            {selectedInteraction.context.topics && selectedInteraction.context.topics.length > 0 && (
+                                                <div className="mt-3">
+                                                    <span className="font-medium text-gray-600">Temas:</span>
+                                                    <div className="mt-1 flex flex-wrap gap-2">
+                                                        {selectedInteraction.context.topics.map((topic, index) => (
+                                                            <span key={index} className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-blue-100 text-blue-800">
+                                                                {topic}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
+                                            
+                                            {selectedInteraction.context.entities && selectedInteraction.context.entities.length > 0 && (
+                                                <div className="mt-3">
+                                                    <span className="font-medium text-gray-600">Entidades:</span>
+                                                    <div className="mt-1 flex flex-wrap gap-2">
+                                                        {selectedInteraction.context.entities.map((entity, index) => (
+                                                            <span key={index} className="inline-flex items-center px-2 py-1 rounded text-xs font-medium bg-green-100 text-green-800">
+                                                                {entity}
+                                                            </span>
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            )}
+                                            
+                                            {selectedInteraction.context.action_required && (
+                                                <div className="mt-3">
+                                                    <span className="font-medium text-gray-600">Acción Requerida:</span>
+                                                    <p className="mt-1 text-sm text-gray-900">{selectedInteraction.context.action_required}</p>
+                                                </div>
+                                            )}
+                                            
+                                            {selectedInteraction.context.context && (
+                                                <div className="mt-3">
+                                                    <span className="font-medium text-gray-600">Contexto Adicional:</span>
+                                                    <p className="mt-1 text-sm text-gray-900">{selectedInteraction.context.context}</p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
+                                
                                 <div>
                                     <label className="block text-sm font-medium text-gray-700">Respuesta del Sistema</label>
                                     <p className="mt-1 text-sm text-gray-900 bg-gray-50 p-3 rounded">

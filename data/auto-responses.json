@@ -1,0 +1,122 @@
+[
+  {
+    "id": "welcome_msg",
+    "name": "Mensaje de Bienvenida",
+    "description": "Respuesta automática al iniciar conversación",
+    "text": "¡Hola! 👋 Soy tu asistente virtual de WhatsApp. ¿En qué puedo ayudarte hoy?",
+    "category": "welcome",
+    "type": "text",
+    "keywords": "hola,hello,hi,buenos días,buenas",
+    "delay": 0,
+    "active": true,
+    "triggerType": "keyword",
+    "priority": 1,
+    "conditions": {
+      "timeOfDay": "any",
+      "dayOfWeek": "any",
+      "userType": "new"
+    },
+    "createdAt": "2025-08-23T20:30:00.000Z",
+    "updatedAt": "2025-08-23T20:30:00.000Z"
+  },
+  {
+    "id": "info_request",
+    "name": "Solicitud de Información",
+    "description": "Respuesta cuando el usuario pide información",
+    "text": "¡Con gusto te ayudo! 📚 ¿Qué información específica necesitas? Puedo ayudarte con:\n\n• Productos y servicios\n• Horarios de atención\n• Ubicación y contacto\n• Precios y promociones",
+    "category": "information",
+    "type": "text",
+    "keywords": "información,info,ayuda,consulta,qué,cuál",
+    "delay": 500,
+    "active": true,
+    "triggerType": "keyword",
+    "priority": 2,
+    "conditions": {
+      "timeOfDay": "any",
+      "dayOfWeek": "any",
+      "userType": "any"
+    },
+    "createdAt": "2025-08-23T20:30:00.000Z",
+    "updatedAt": "2025-08-23T20:30:00.000Z"
+  },
+  {
+    "id": "voice_message",
+    "name": "Mensaje de Voz",
+    "description": "Respuesta cuando se recibe un mensaje de voz",
+    "text": "🎤 He recibido tu mensaje de voz. Estoy procesándolo con inteligencia artificial para entenderte mejor...",
+    "category": "voice",
+    "type": "text",
+    "keywords": "",
+    "delay": 0,
+    "active": true,
+    "triggerType": "pattern",
+    "priority": 3,
+    "conditions": {
+      "timeOfDay": "any",
+      "dayOfWeek": "any",
+      "userType": "any"
+    },
+    "createdAt": "2025-08-23T20:30:00.000Z",
+    "updatedAt": "2025-08-23T20:30:00.000Z"
+  },
+  {
+    "id": "goodbye_msg",
+    "name": "Mensaje de Despedida",
+    "description": "Respuesta cuando el usuario se despide",
+    "text": "¡Hasta luego! 👋 Ha sido un placer ayudarte. Que tengas un excelente día. Si tienes más preguntas, no dudes en contactarme nuevamente.",
+    "category": "courtesy",
+    "type": "text",
+    "keywords": "adiós,hasta luego,goodbye,bye,nos vemos,chao,chau",
+    "delay": 1000,
+    "active": true,
+    "triggerType": "keyword",
+    "priority": 1,
+    "conditions": {
+      "timeOfDay": "any",
+      "dayOfWeek": "any",
+      "userType": "any"
+    },
+    "createdAt": "2025-08-23T20:30:00.000Z",
+    "updatedAt": "2025-08-23T20:30:00.000Z"
+  },
+  {
+    "id": "thank_you_msg",
+    "name": "Mensaje de Agradecimiento",
+    "description": "Respuesta cuando el usuario agradece",
+    "text": "¡De nada! 😊 Es un placer poder ayudarte. ¿Hay algo más en lo que pueda asistirte?",
+    "category": "courtesy",
+    "type": "text",
+    "keywords": "gracias,thank you,thanks,perfecto,excelente,genial",
+    "delay": 500,
+    "active": true,
+    "triggerType": "keyword",
+    "priority": 2,
+    "conditions": {
+      "timeOfDay": "any",
+      "dayOfWeek": "any",
+      "userType": "any"
+    },
+    "createdAt": "2025-08-23T20:30:00.000Z",
+    "updatedAt": "2025-08-23T20:30:00.000Z"
+  },
+  {
+    "id": "processing_msg",
+    "name": "Mensaje de Procesamiento",
+    "description": "Respuesta mientras se procesa una consulta",
+    "text": "⏳ Estoy procesando tu consulta, un momento por favor...",
+    "category": "status",
+    "type": "text",
+    "keywords": "",
+    "delay": 0,
+    "active": true,
+    "triggerType": "always",
+    "priority": 1,
+    "conditions": {
+      "timeOfDay": "any",
+      "dayOfWeek": "any",
+      "userType": "any"
+    },
+    "createdAt": "2025-08-23T20:30:00.000Z",
+    "updatedAt": "2025-08-23T20:30:00.000Z"
+  }
+]

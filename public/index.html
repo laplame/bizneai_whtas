@@ -1,94 +1,15 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Bot WhatsApp - Panel de Control</title>
-    <link rel="stylesheet" href="styles.css">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
-</head>
-<body>
-    <div class="container">
-        <header class="header">
-            <div class="logo">
-                <i class="fab fa-whatsapp"></i>
-                <h1>Bot WhatsApp</h1>
-            </div>
-            <p class="subtitle">Panel de Control Personalizado</p>
-        </header>
-
-        <main class="main-content">
-            <div class="qr-section">
-                <div class="qr-container">
-                    <h2><i class="fas fa-qrcode"></i> Escanea el Código QR</h2>
-                    <div class="qr-wrapper">
-                        <img id="qr-code" src="" alt="Código QR" class="qr-image">
-                        <div id="qr-loading" class="qr-loading">
-                            <div class="spinner"></div>
-                            <p>Generando código QR...</p>
-                        </div>
-                    </div>
-                    <p class="qr-instructions">
-                        Abre WhatsApp en tu teléfono y escanea este código para conectar el bot
-                    </p>
-                    <div class="qr-controls">
-                        <button id="refresh-qr" class="btn btn-primary" onclick="refreshQR()">
-                            <i class="fas fa-sync-alt"></i> Actualizar QR
-                        </button>
-                        <button id="disconnect-bot" class="btn btn-danger" onclick="disconnectBot()">
-                            <i class="fas fa-power-off"></i> Desconectar
-                        </button>
-                    </div>
-                </div>
-            </div>
-
-            <div class="status-section">
-                <div class="status-card">
-                    <h3><i class="fas fa-info-circle"></i> Estado del Bot</h3>
-                    <div class="status-indicator">
-                        <span id="status-text" class="status-text">Desconectado</span>
-                        <div id="status-dot" class="status-dot offline"></div>
-                    </div>
-                    <div class="status-details">
-                        <p><strong>Proveedor:</strong> <span id="provider-status">Web WhatsApp</span></p>
-                        <p><strong>Base de datos:</strong> <span id="db-status">JSON</span></p>
-                        <p><strong>Última conexión:</strong> <span id="last-connection">-</span></p>
-                    </div>
-                </div>
-            </div>
-
-            <div class="features-section">
-                <h3><i class="fas fa-star"></i> Funcionalidades del Bot</h3>
-                <div class="features-grid">
-                    <div class="feature-card">
-                        <i class="fas fa-comments"></i>
-                        <h4>Respuestas Automáticas</h4>
-                        <p>Responde automáticamente a mensajes predefinidos</p>
-                    </div>
-                    <div class="feature-card">
-                        <i class="fas fa-route"></i>
-                        <h4>Flujos de Conversación</h4>
-                        <p>Maneja múltiples flujos de conversación</p>
-                    </div>
-                    <div class="feature-card">
-                        <i class="fas fa-database"></i>
-                        <h4>Almacenamiento JSON</h4>
-                        <p>Guarda conversaciones y datos localmente</p>
-                    </div>
-                    <div class="feature-card">
-                        <i class="fas fa-mobile-alt"></i>
-                        <h4>Web WhatsApp</h4>
-                        <p>Conecta a través de WhatsApp Web</p>
-                    </div>
-                </div>
-            </div>
-        </main>
-
-        <footer class="footer">
-            <p>&copy; 2025 Bot WhatsApp Personalizado | Desarrollado con ❤️</p>
-        </footer>
-    </div>
-
-    <script src="script.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WhatsApp Bot - Panel de Control</title>
+    <script type="module" crossorigin src="/assets/index-11a79440.js"></script>
+    <link rel="stylesheet" href="/assets/index-ff88f415.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    
+  </body>
 </html>

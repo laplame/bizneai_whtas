@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import axios from 'axios'
 import { 
   Save, 
   Plus, 
@@ -33,6 +34,7 @@ const MessageEditor = () => {
   const [searchTerm, setSearchTerm] = useState('')
   const [showFilters, setShowFilters] = useState(false)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState(null)
   const [newMessage, setNewMessage] = useState({
     name: '',
     description: '',
@@ -44,6 +46,9 @@ const MessageEditor = () => {
     active: true
   })
 
+  // Configurar axios para usar el puerto del backend
+  const API_BASE_URL = 'http://localhost:3000'
+
   // Cargar mensajes desde la API
   useEffect(() => {
     loadMessages()
@@ -53,13 +58,24 @@ const MessageEditor = () => {
   const loadMessages = async () => {
     try {
       setLoading(true)
-      const response = await fetch('/api/messages')
-      const data = await response.json()
-      if (data.success) {
-        setMessages(data.data)
+      setError(null)
+      console.log('🔄 Cargando mensajes desde:', `${API_BASE_URL}/api/messages`)
+      
+      const response = await axios.get(`${API_BASE_URL}/api/messages`)
+      console.log('✅ Respuesta de la API:', response.data)
+      
+      if (response.data.success && response.data.data) {
+        setMessages(response.data.data)
+        console.log('📝 Mensajes cargados:', response.data.data)
+      } else {
+        console.warn('⚠️ API no devolvió datos válidos:', response.data)
+        setMessages({ config: {}, custom: [], all: {} })
       }
     } catch (error) {
-      console.error('Error cargando mensajes:', error)
+      console.error('❌ Error cargando mensajes:', error)
+      setError('Error al cargar los mensajes. Verifica la conexión al servidor.')
+      // Establecer mensajes por defecto en caso de error
+      setMessages({ config: {}, custom: [], all: {} })
     } finally {
       setLoading(false)
     }
@@ -67,13 +83,20 @@ const MessageEditor = () => {
 
   const loadStats = async () => {
     try {
-      const response = await fetch('/api/messages/stats')
-      const data = await response.json()
-      if (data.success) {
-        setStats(data.data)
+      console.log('📊 Cargando estadísticas desde:', `${API_BASE_URL}/api/messages/stats`)
+      
+      const response = await axios.get(`${API_BASE_URL}/api/messages/stats`)
+      console.log('✅ Estadísticas cargadas:', response.data)
+      
+      if (response.data.success && response.data.data) {
+        setStats(response.data.data)
+      } else {
+        console.warn('⚠️ API de estadísticas no devolvió datos válidos')
+        setStats({})
       }
     } catch (error) {
-      console.error('Error cargando estadísticas:', error)
+      console.error('❌ Error cargando estadísticas:', error)
+      setStats({})
     }
   }
 
@@ -86,48 +109,29 @@ const MessageEditor = () => {
     try {
       if (editingMessage) {
         // Actualizar mensaje existente
-        const response = await fetch(`/api/messages/${editingMessage.id}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            text: newMessage.text,
-            active: newMessage.active,
-            keywords: newMessage.keywords.split(',').map(k => k.trim()),
-            delay: newMessage.delay
-          })
+        const response = await axios.put(`${API_BASE_URL}/api/messages/${editingMessage.id}`, {
+          text: newMessage.text,
+          active: newMessage.active,
+          keywords: newMessage.keywords.split(',').map(k => k.trim()),
+          delay: newMessage.delay
         })
         
         if (response.ok) {
-          await loadMessages()
+          alert('Mensaje actualizado exitosamente')
           setEditingMessage(null)
+          resetNewMessage()
+          loadMessages()
         }
       } else {
-        // Crear nuevo mensaje personalizado
-        const response = await fetch('/api/messages', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            ...newMessage,
-            keywords: newMessage.keywords.split(',').map(k => k.trim())
-          })
-        })
+        // Crear nuevo mensaje
+        const response = await axios.post(`${API_BASE_URL}/api/messages`, newMessage)
         
         if (response.ok) {
-          await loadMessages()
+          alert('Mensaje creado exitosamente')
+          resetNewMessage()
+          loadMessages()
         }
       }
-
-      // Limpiar formulario
-      setNewMessage({
-        name: '',
-        description: '',
-        text: '',
-        category: 'custom',
-        type: 'text',
-        keywords: '',
-        delay: 0,
-        active: true
-      })
     } catch (error) {
       console.error('Error guardando mensaje:', error)
       alert('Error al guardar el mensaje')
@@ -142,7 +146,7 @@ const MessageEditor = () => {
       text: message.text || message.defaultText || '',
       category: message.category || 'custom',
       type: message.type || 'text',
-      keywords: (message.keywords || []).join(', '),
+      keywords: Array.isArray(message.keywords) ? message.keywords.join(', ') : '',
       delay: message.delay || 0,
       active: message.active !== undefined ? message.active : true
     })
@@ -151,10 +155,11 @@ const MessageEditor = () => {
   const handleDeleteMessage = async (id) => {
     if (confirm('¿Estás seguro de que quieres eliminar este mensaje?')) {
       try {
-        const response = await fetch(`/api/messages/${id}`, { method: 'DELETE' })
+        const response = await axios.delete(`${API_BASE_URL}/api/messages/${id}`)
+        
         if (response.ok) {
-          await loadMessages()
-          await loadStats()
+          alert('Mensaje eliminado exitosamente')
+          loadMessages()
         }
       } catch (error) {
         console.error('Error eliminando mensaje:', error)
@@ -165,114 +170,84 @@ const MessageEditor = () => {
 
   const handleToggleActive = async (id, currentActive) => {
     try {
-      const response = await fetch(`/api/messages/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ active: !currentActive })
+      const response = await axios.put(`${API_BASE_URL}/api/messages/${id}`, {
+        active: !currentActive
       })
       
       if (response.ok) {
-        await loadMessages()
-        await loadStats()
+        loadMessages()
       }
     } catch (error) {
-      console.error('Error cambiando estado:', error)
+      console.error('Error cambiando estado del mensaje:', error)
+      alert('Error al cambiar el estado del mensaje')
     }
   }
 
-  const handleTestMessage = async (message) => {
-    try {
-      const response = await fetch(`/api/messages/${message.id}/test`, { method: 'POST' })
-      const data = await response.json()
-      
-      if (data.success) {
-        alert(`✅ Mensaje de prueba enviado: "${data.data.text}"`)
-      }
-    } catch (error) {
-      console.error('Error probando mensaje:', error)
-      alert('Error al probar el mensaje')
-    }
+  const handleDuplicateMessage = (message) => {
+    setNewMessage({
+      name: `${message.name} (Copia)`,
+      description: message.description || '',
+      text: message.text || message.defaultText || '',
+      category: 'custom',
+      type: message.type || 'text',
+      keywords: Array.isArray(message.keywords) ? message.keywords.join(', ') : '',
+      delay: message.delay || 0,
+      active: true
+    })
+    setEditingMessage(null)
   }
 
-  const handleDuplicateMessage = async (message) => {
-    try {
-      const response = await fetch(`/api/messages/${message.id}/duplicate`, { method: 'POST' })
-      if (response.ok) {
-        await loadMessages()
-        await loadStats()
-        alert('Mensaje duplicado correctamente')
-      }
-    } catch (error) {
-      console.error('Error duplicando mensaje:', error)
-      alert('Error al duplicar el mensaje')
-    }
+  const handleTestMessage = (message) => {
+    alert(`Probando mensaje: ${message.name}\n\nContenido: ${message.text || message.defaultText}`)
   }
 
-  const handleExportMessages = async () => {
-    try {
-      const response = await fetch('/api/messages/export/json')
-      const blob = await response.blob()
-      const url = window.URL.createObjectURL(blob)
-      const a = document.createElement('a')
-      a.href = url
-      a.download = `bot-messages-${new Date().toISOString().split('T')[0]}.json`
-      a.click()
-      window.URL.revokeObjectURL(url)
-    } catch (error) {
-      console.error('Error exportando mensajes:', error)
-      alert('Error al exportar mensajes')
-    }
+  const resetNewMessage = () => {
+    setNewMessage({
+      name: '',
+      description: '',
+      text: '',
+      category: 'custom',
+      type: 'text',
+      keywords: '',
+      delay: 0,
+      active: true
+    })
   }
 
   const getFilteredMessages = () => {
-    let filtered = []
+    let allMessages = []
     
     // Agregar mensajes de configuración
-    Object.values(messages.config || {}).forEach(msg => {
-      if (selectedCategory === 'all' || msg.category === selectedCategory) {
-        if (!searchTerm || 
-            msg.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            msg.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            (msg.text || msg.defaultText || '').toLowerCase().includes(searchTerm.toLowerCase())) {
-          filtered.push({ ...msg, source: 'config' })
-        }
-      }
-    })
+    if (messages.config) {
+      Object.values(messages.config).forEach(msg => {
+        allMessages.push({ ...msg, source: 'config' })
+      })
+    }
     
     // Agregar mensajes personalizados
-    (messages.custom || []).forEach(msg => {
-      if (selectedCategory === 'all' || msg.category === selectedCategory) {
-        if (!searchTerm || 
-            msg.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            msg.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            msg.text.toLowerCase().includes(searchTerm.toLowerCase())) {
-          filtered.push({ ...msg, source: 'custom' })
-        }
-      }
-    })
+    if (messages.custom) {
+      messages.custom.forEach(msg => {
+        allMessages.push({ ...msg, source: 'custom' })
+      })
+    }
     
-    return filtered
-  }
-
-  const getCategoryIcon = (category) => {
-    switch (category) {
-      case 'welcome': return <MessageSquare className="w-4 h-4" />
-      case 'fallback': return <AlertCircle className="w-4 h-4" />
-      case 'error': return <X className="w-4 h-4" />
-      case 'status': return <Clock className="w-4 h-4" />
-      case 'courtesy': return <CheckCircle className="w-4 h-4" />
-      case 'custom': return <Tag className="w-4 h-4" />
-      default: return <FileText className="w-4 h-4" />
+    // Filtrar por categoría
+    if (selectedCategory !== 'all') {
+      allMessages = allMessages.filter(msg => msg.category === selectedCategory)
     }
-  }
-
-  const getTypeIcon = (type) => {
-    switch (type) {
-      case 'text': return <FileText className="w-4 h-4" />
-      case 'audio': return <Mic className="w-4 h-4" />
-      case 'image': return <Image className="w-4 h-4" />
-      default: return <Zap className="w-4 h-4" />
+    
+    // Filtrar por búsqueda
+    if (searchTerm) {
+      const term = searchTerm.toLowerCase()
+      allMessages = allMessages.filter(msg => 
+        msg.name?.toLowerCase().includes(term) ||
+        msg.text?.toLowerCase().includes(term) ||
+        msg.defaultText?.toLowerCase().includes(term) ||
+        msg.description?.toLowerCase().includes(term)
+      )
     }
+    
+    return allMessages
   }
 
   const getCategoryColor = (category) => {
@@ -290,8 +265,34 @@ const MessageEditor = () => {
   if (loading) {
     return (
       <div className="p-8">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-green-600 mx-auto"></div>
-        <p className="mt-2 text-center text-gray-600">Cargando mensajes...</p>
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <RefreshCw className="w-12 h-12 text-blue-500 animate-spin mx-auto mb-4" />
+            <p className="text-gray-600">Cargando mensajes...</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className="p-8">
+        <div className="bg-red-50 border border-red-200 rounded-lg p-6">
+          <div className="flex items-center">
+            <AlertCircle className="w-6 h-6 text-red-500 mr-3" />
+            <div>
+              <h3 className="text-lg font-medium text-red-800">Error al cargar mensajes</h3>
+              <p className="text-red-700 mt-1">{error}</p>
+            </div>
+          </div>
+          <button
+            onClick={loadMessages}
+            className="mt-4 bg-red-600 text-white px-4 py-2 rounded-lg hover:bg-red-700 transition-colors"
+          >
+            Reintentar
+          </button>
+        </div>
       </div>
     )
   }
@@ -396,6 +397,34 @@ const MessageEditor = () => {
             </select>
           </div>
 
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Descripción
+            </label>
+            <input
+              type="text"
+              value={newMessage.description}
+              onChange={(e) => setNewMessage({...newMessage, description: e.target.value})}
+              placeholder="Descripción del mensaje"
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+              disabled={editingMessage?.source === 'config'}
+            />
+          </div>
+
+          <div className="md:col-span-2">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
+              Contenido del Mensaje
+            </label>
+            <textarea
+              value={newMessage.text}
+              onChange={(e) => setNewMessage({...newMessage, text: e.target.value})}
+              placeholder="Escribe aquí el contenido del mensaje..."
+              rows={4}
+              className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+              disabled={editingMessage?.source === 'config'}
+            />
+          </div>
+
           <div>
             <label className="block text-sm font-medium text-gray-700 mb-2">
               Palabras Clave (separadas por comas)
@@ -406,6 +435,7 @@ const MessageEditor = () => {
               onChange={(e) => setNewMessage({...newMessage, keywords: e.target.value})}
               placeholder="hola, buenos días, hello"
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+              disabled={editingMessage?.source === 'config'}
             />
           </div>
 
@@ -416,219 +446,116 @@ const MessageEditor = () => {
             <input
               type="number"
               value={newMessage.delay}
-              onChange={(e) => setNewMessage({...newMessage, delay: parseInt(e.target.value)})}
-              placeholder="0"
+              onChange={(e) => setNewMessage({...newMessage, delay: parseInt(e.target.value) || 0})}
+              placeholder="1000"
               className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+              disabled={editingMessage?.source === 'config'}
             />
           </div>
 
-          <div className="flex items-center space-x-3">
+          <div className="md:col-span-2">
             <label className="flex items-center">
               <input
                 type="checkbox"
                 checked={newMessage.active}
                 onChange={(e) => setNewMessage({...newMessage, active: e.target.checked})}
-                className="w-4 h-4 text-green-600 focus:ring-green-500 border-gray-300 rounded"
+                className="rounded border-gray-300 text-green-600 focus:ring-green-500"
+                disabled={editingMessage?.source === 'config'}
               />
-              <span className="ml-2 text-sm text-gray-700">Mensaje Activo</span>
+              <span className="ml-2 text-sm text-gray-700">Mensaje activo</span>
             </label>
           </div>
         </div>
 
-        <div className="mt-6">
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Descripción
-          </label>
-          <input
-            type="text"
-            value={newMessage.description}
-            onChange={(e) => setNewMessage({...newMessage, description: e.target.value})}
-            placeholder="Descripción del mensaje..."
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-            disabled={editingMessage?.source === 'config'}
-          />
-        </div>
-
-        <div className="mt-6">
-          <label className="block text-sm font-medium text-gray-700 mb-2">
-            Respuesta del Bot
-          </label>
-          <textarea
-            value={newMessage.text}
-            onChange={(e) => setNewMessage({...newMessage, text: e.target.value})}
-            placeholder="Escribe la respuesta que enviará el bot..."
-            rows={4}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
-          />
-        </div>
-
-        <div className="mt-6 flex space-x-3">
-          <button
-            onClick={handleSaveMessage}
-            className="bg-green-500 text-white px-6 py-2 rounded-lg hover:bg-green-600 transition-colors flex items-center space-x-2"
-          >
-            <Save className="w-4 h-4" />
-            <span>{editingMessage ? 'Actualizar' : 'Guardar'}</span>
-          </button>
-          
+        <div className="flex justify-end space-x-3 mt-6">
           {editingMessage && (
             <button
               onClick={() => {
                 setEditingMessage(null)
-                setNewMessage({
-                  name: '',
-                  description: '',
-                  text: '',
-                  category: 'custom',
-                  type: 'text',
-                  keywords: '',
-                  delay: 0,
-                  active: true
-                })
+                resetNewMessage()
               }}
-              className="bg-gray-500 text-white px-6 py-2 rounded-lg hover:bg-gray-600 transition-colors"
+              className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
             >
               Cancelar
             </button>
           )}
+          <button
+            onClick={handleSaveMessage}
+            className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors flex items-center"
+          >
+            <Save className="w-4 h-4 mr-2" />
+            {editingMessage ? 'Actualizar' : 'Crear'} Mensaje
+          </button>
         </div>
       </div>
 
-      {/* Barra de herramientas */}
-      <div className="bg-white rounded-lg shadow p-4 mb-6">
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          {/* Búsqueda */}
-          <div className="flex-1">
+      {/* Filtros y búsqueda */}
+      <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 mb-8">
+        <div className="flex flex-col md:flex-row md:items-center md:justify-between space-y-4 md:space-y-0">
+          <div className="flex items-center space-x-4">
             <div className="relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-4 h-4" />
+              <Search className="w-5 h-5 text-gray-400 absolute left-3 top-1/2 transform -translate-y-1/2" />
               <input
                 type="text"
-                placeholder="Buscar en mensajes..."
+                placeholder="Buscar mensajes..."
                 value={searchTerm}
                 onChange={(e) => setSearchTerm(e.target.value)}
-                className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
               />
             </div>
-          </div>
-
-          {/* Filtros y acciones */}
-          <div className="flex gap-2">
-            <button
-              onClick={() => setShowFilters(!showFilters)}
-              className="flex items-center px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-50"
-            >
-              <Filter className="w-4 h-4 mr-2" />
-              Filtros
-            </button>
             
-            <button
-              onClick={handleExportMessages}
-              className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700"
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
             >
-              <Download className="w-4 h-4 mr-2" />
-              Exportar
-            </button>
-            
-            <button
-              onClick={() => { loadMessages(); loadStats(); }}
-              className="flex items-center px-4 py-2 bg-gray-600 text-white rounded-lg hover:bg-gray-700"
-            >
-              <RefreshCw className="w-4 h-4 mr-2" />
-              Actualizar
-            </button>
+              <option value="all">Todas las categorías</option>
+              <option value="welcome">Bienvenida</option>
+              <option value="fallback">Respuesta por defecto</option>
+              <option value="error">Error</option>
+              <option value="status">Estado</option>
+              <option value="courtesy">Cortesía</option>
+              <option value="custom">Personalizado</option>
+            </select>
           </div>
+          
+          <button
+            onClick={loadMessages}
+            className="flex items-center px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+          >
+            <RefreshCw className="w-4 h-4 mr-2" />
+            Actualizar
+          </button>
         </div>
-
-        {/* Filtros expandibles */}
-        {showFilters && (
-          <div className="mt-4 pt-4 border-t border-gray-200">
-            <div className="flex flex-wrap gap-2">
-              <button
-                onClick={() => setSelectedCategory('all')}
-                className={`px-3 py-1 rounded-full text-sm font-medium ${
-                  selectedCategory === 'all'
-                    ? 'bg-green-600 text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                Todos ({stats.total || 0})
-              </button>
-              
-              <button
-                onClick={() => setSelectedCategory('welcome')}
-                className={`px-3 py-1 rounded-full text-sm font-medium ${
-                  selectedCategory === 'welcome'
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                Bienvenida ({stats.byCategory?.welcome || 0})
-              </button>
-              
-              <button
-                onClick={() => setSelectedCategory('fallback')}
-                className={`px-3 py-1 rounded-full text-sm font-medium ${
-                  selectedCategory === 'fallback'
-                    ? 'bg-yellow-600 text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                Por Defecto ({stats.byCategory?.fallback || 0})
-              </button>
-              
-              <button
-                onClick={() => setSelectedCategory('custom')}
-                className={`px-3 py-1 rounded-full text-sm font-medium ${
-                  selectedCategory === 'custom'
-                    ? 'bg-purple-600 text-white'
-                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                }`}
-              >
-                Personalizados ({stats.byCategory?.custom || 0})
-              </button>
-            </div>
-          </div>
-        )}
       </div>
 
       {/* Lista de mensajes */}
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
-        <div className="flex justify-between items-center mb-6">
-          <h2 className="text-xl font-semibold text-gray-900">
-            Mensajes ({filteredMessages.length})
-          </h2>
-        </div>
-
+        <h2 className="text-xl font-semibold text-gray-900 mb-6">Mensajes ({filteredMessages.length})</h2>
+        
         <div className="space-y-4">
           {filteredMessages.map((message) => (
-            <div
-              key={message.id}
-              className={`border rounded-lg p-4 ${
-                message.active ? 'border-green-200 bg-green-50' : 'border-gray-200 bg-gray-50'
-              }`}
-            >
-              <div className="flex justify-between items-start">
+            <div key={message.id} className="border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow">
+              <div className="flex items-start justify-between">
                 <div className="flex-1">
-                  <div className="flex items-center space-x-3 mb-2">
+                  <div className="flex items-center space-x-2 mb-2">
                     <span className={`px-2 py-1 rounded-full text-xs font-medium ${getCategoryColor(message.category)}`}>
-                      <div className="flex items-center space-x-1">
-                        {getCategoryIcon(message.category)}
-                        <span>{message.category}</span>
-                      </div>
+                      {message.category}
                     </span>
-                    
-                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                      message.active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
-                    }`}>
-                      {message.active ? 'Activo' : 'Inactivo'}
-                    </span>
-                    
                     {message.source === 'config' && (
                       <span className="px-2 py-1 bg-blue-100 text-blue-800 rounded-full text-xs font-medium">
                         Sistema
                       </span>
                     )}
-                    
+                    {message.active ? (
+                      <span className="px-2 py-1 bg-green-100 text-green-800 rounded-full text-xs font-medium">
+                        Activo
+                      </span>
+                    ) : (
+                      <span className="px-2 py-1 bg-red-100 text-red-800 rounded-full text-xs font-medium">
+                        Inactivo
+                      </span>
+                    )}
                     {message.delay > 0 && (
                       <span className="px-2 py-1 bg-yellow-100 text-yellow-800 rounded-full text-xs font-medium">
                         Delay: {message.delay}ms
