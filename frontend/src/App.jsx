@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard'
 import MessageEditor from './pages/MessageEditor'
 import BotStatus from './pages/BotStatus'
 import MessageHistory from './pages/MessageHistory'
+import MessageAnalyzerPage from './pages/MessageAnalyzerPage'
 import ActiveChatsPage from './pages/ActiveChatsPage'
 import AutoResponsePage from './pages/AutoResponsePage'
 
@@ -21,6 +22,7 @@ function App() {
           <Route path="/messages" element={<MessageEditor />} />
           <Route path="/bot" element={<BotStatus />} />
           <Route path="/history" element={<MessageHistory />} />
+          <Route path="/analyzer" element={<MessageAnalyzerPage />} />
           <Route path="/chats" element={<ActiveChatsPage />} />
           <Route path="/auto-responses" element={<AutoResponsePage />} />
         </Routes>

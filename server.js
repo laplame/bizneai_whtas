@@ -31,6 +31,8 @@ const bizneaiService = require('./config/bizneai-api');
 const messagesRoutes = require('./routes/messages');
 const historyRoutes = require('./routes/history');
 const autoResponsesRoutes = require('./routes/auto-responses');
+const mcpHistoryRoutes = require('./routes/mcp-history');
+const messageAnalyzerRoutes = require('./routes/message-analyzer');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -77,6 +79,10 @@ app.get('/history', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
 
+app.get('/analyzer', (req, res) => {
+    res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
 app.get('/chats', (req, res) => {
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
 });
@@ -89,6 +95,8 @@ app.get('/auto-responses', (req, res) => {
 app.use('/api/messages', messagesRoutes);
 app.use('/api/history', historyRoutes);
 app.use('/api/auto-responses', autoResponsesRoutes);
+app.use('/api/analyze', messageAnalyzerRoutes);
+app.use('/api/mcp', mcpHistoryRoutes);
 
 // Variables globales para el bot
 let botInstance = null;
@@ -202,6 +210,391 @@ async function safeDestroyBot() {
         qrCode = null;
         qrGenerated = false;
     }
+}
+
+// Función para analizar mensaje con IA
+async function analyzeMessageWithAI(file, type) {
+    try {
+        const OpenAI = require('openai');
+        const openai = new OpenAI({
+            apiKey: process.env.OPENAI_API_KEY || process.env.WHISPER_API_KEY,
+            organization: process.env.OPENAI_ORG_ID
+        });
+
+        // Leer contenido del archivo
+        const content = await file.text();
+        
+        // Analizar contenido con ChatGPT
+        const analysisPrompt = `Analiza el siguiente mensaje y proporciona un análisis estructurado en formato JSON:
+
+Mensaje: "${content}"
+
+Genera un JSON con esta estructura exacta:
+{
+    "content": "contenido del mensaje",
+    "intent": "intención principal del usuario",
+    "sentiment": "positivo/negativo/neutral",
+    "urgency": "baja/media/alta",
+    "confidence": 85,
+    "topics": ["tema1", "tema2"],
+    "entities": ["entidad1", "entidad2"],
+    "language": "idioma detectado",
+    "emotion": "emoción principal",
+    "action_required": "acción requerida si aplica"
+}
+
+Responde SOLO con el JSON válido, sin texto adicional.`;
+
+        const analysisResponse = await openai.chat.completions.create({
+            model: 'gpt-3.5-turbo',
+            messages: [
+                {
+                    role: 'system',
+                    content: 'Eres un analizador experto de mensajes. Responde SOLO con JSON válido.'
+                },
+                {
+                    role: 'user',
+                    content: analysisPrompt
+                }
+            ],
+            temperature: 0.3,
+            max_tokens: 500
+        });
+
+        const jsonResponse = analysisResponse.choices[0].message.content;
+        const analysis = JSON.parse(jsonResponse);
+
+        // Generar embedding
+        const embeddingResponse = await openai.embeddings.create({
+            model: 'text-embedding-ada-002',
+            input: content,
+            encoding_format: 'float'
+        });
+
+        const embedding = {
+            vector: embeddingResponse.data[0].embedding,
+            model: 'text-embedding-ada-002',
+            dimensions: embeddingResponse.data[0].embedding.length,
+            usage: embeddingResponse.usage,
+            timestamp: new Date().toISOString(),
+            content_hash: Buffer.from(content).toString('base64').substring(0, 16)
+        };
+
+        return {
+            success: true,
+            analysis: analysis,
+            embedding: embedding
+        };
+
+    } catch (error) {
+        console.error('❌ Error en análisis de IA:', error);
+        return {
+            success: false,
+            error: error.message
+        };
+    }
+}
+
+// Función para determinar el tipo de mensaje y enrutar apropiadamente
+async function routeMessageByType(analysis, messageContent, userPhone) {
+    try {
+        // Categorizar el mensaje
+        const messageCategory = categorizeMessage(analysis, messageContent);
+        
+        if (messageCategory === 'business_specific') {
+            // Mensaje específico del negocio - usar MCP server
+            console.log('🏪 Mensaje de negocio específico detectado, consultando MCP server...');
+            return await handleBusinessSpecificMessage(analysis, messageContent, userPhone);
+        } else {
+            // Mensaje conversacional o de negocios generales - usar ChatGPT
+            console.log('💬 Mensaje conversacional detectado, usando respuesta de ChatGPT...');
+            return {
+                type: 'chatgpt',
+                response: generateConversationalResponse(analysis),
+                shouldUseMCP: false
+            };
+        }
+    } catch (error) {
+        console.error('❌ Error enrutando mensaje:', error);
+        return {
+            type: 'fallback',
+            response: 'Gracias por tu mensaje. ¿En qué puedo ayudarte?',
+            shouldUseMCP: false
+        };
+    }
+}
+
+// Función para categorizar mensajes
+function categorizeMessage(analysis, messageContent) {
+    const businessKeywords = [
+        'comprar', 'compra', 'producto', 'productos', 'precio', 'costo', 'factura',
+        'pedido', 'orden', 'entrega', 'envío', 'stock', 'disponible', 'agotado',
+        'catalogo', 'catálogo', 'oferta', 'descuento', 'promoción', 'cupón',
+        'devolución', 'cambio', 'garantía', 'soporte', 'ayuda', 'problema',
+        'queja', 'reclamo', 'sugerencia', 'opinión', 'calificación'
+    ];
+    
+    const conversationalKeywords = [
+        'hola', 'saludos', 'buenos días', 'buenas tardes', 'buenas noches',
+        'gracias', 'por favor', 'adiós', 'hasta luego', 'cómo estás',
+        'información', 'ayuda', 'general', 'consulta', 'pregunta'
+    ];
+    
+    // Verificar si es específico del negocio
+    const hasBusinessKeywords = businessKeywords.some(keyword => 
+        messageContent.toLowerCase().includes(keyword) ||
+        analysis.intent.toLowerCase().includes(keyword) ||
+        analysis.topics?.some(topic => topic.toLowerCase().includes(keyword))
+    );
+    
+    // Verificar si es conversacional
+    const hasConversationalKeywords = conversationalKeywords.some(keyword => 
+        messageContent.toLowerCase().includes(keyword) ||
+        analysis.intent.toLowerCase().includes(keyword)
+    );
+    
+    // Priorizar mensajes de negocio específico
+    if (hasBusinessKeywords) {
+        return 'business_specific';
+    } else if (hasConversationalKeywords) {
+        return 'conversational';
+    } else {
+        // Por defecto, tratar como conversacional
+        return 'conversational';
+    }
+}
+
+// Función para manejar mensajes específicos del negocio
+async function handleBusinessSpecificMessage(analysis, messageContent, userPhone) {
+    try {
+        // Determinar la acción específica del negocio
+        const businessAction = determineBusinessAction(analysis, messageContent);
+        
+        console.log(`🏪 Acción de negocio detectada: ${businessAction.type}`);
+        
+        // Crear solicitud MCP
+        const mcpRequest = {
+            action: businessAction.type,
+            userPhone: userPhone,
+            messageContent: messageContent,
+            analysis: analysis,
+            timestamp: new Date().toISOString()
+        };
+        
+        // Enviar al servidor MCP
+        const mcpResponse = await sendToMCPServer(mcpRequest);
+        
+        if (mcpResponse.success) {
+            return {
+                type: 'mcp',
+                response: mcpResponse.response,
+                mcpData: mcpResponse.data,
+                shouldUseMCP: true,
+                businessAction: businessAction
+            };
+        } else {
+            // Fallback a ChatGPT si MCP falla
+            console.log('⚠️ MCP falló, usando ChatGPT como respaldo');
+            return {
+                type: 'chatgpt_fallback',
+                response: generateBusinessFallbackResponse(analysis, businessAction),
+                shouldUseMCP: false,
+                businessAction: businessAction
+            };
+        }
+        
+    } catch (error) {
+        console.error('❌ Error manejando mensaje de negocio:', error);
+        return {
+            type: 'error',
+            response: 'Lo siento, estoy teniendo problemas para procesar tu solicitud. ¿Podrías intentar de nuevo?',
+            shouldUseMCP: false
+        };
+    }
+}
+
+// Función para determinar la acción específica del negocio
+function determineBusinessAction(analysis, messageContent) {
+    const content = messageContent.toLowerCase();
+    const intent = analysis.intent.toLowerCase();
+    
+    // Detectar intenciones específicas
+    if (content.includes('comprar') || content.includes('compra') || intent.includes('compra')) {
+        return {
+            type: 'purchase',
+            priority: 'high',
+            requiresConfirmation: true
+        };
+    }
+    
+    if (content.includes('precio') || content.includes('costo') || intent.includes('precio')) {
+        return {
+            type: 'price_inquiry',
+            priority: 'medium',
+            requiresConfirmation: false
+        };
+    }
+    
+    if (content.includes('stock') || content.includes('disponible') || content.includes('agotado')) {
+        return {
+            type: 'stock_check',
+            priority: 'medium',
+            requiresConfirmation: false
+        };
+    }
+    
+    if (content.includes('pedido') || content.includes('orden') || intent.includes('pedido')) {
+        return {
+            type: 'order_status',
+            priority: 'high',
+            requiresConfirmation: false
+        };
+    }
+    
+    if (content.includes('entrega') || content.includes('envío') || intent.includes('entrega')) {
+        return {
+            type: 'delivery_info',
+            priority: 'medium',
+            requiresConfirmation: false
+        };
+    }
+    
+    if (content.includes('devolución') || content.includes('cambio') || intent.includes('devolucion')) {
+        return {
+            type: 'return_exchange',
+            priority: 'high',
+            requiresConfirmation: true
+        };
+    }
+    
+    // Por defecto, consulta general
+    return {
+        type: 'general_inquiry',
+        priority: 'low',
+        requiresConfirmation: false
+    };
+}
+
+// Función para enviar al servidor MCP
+async function sendToMCPServer(mcpRequest) {
+    try {
+        // Por ahora, simulamos la respuesta del MCP server
+        // Aquí deberías hacer la llamada real a tu API MCP
+        console.log('📡 Enviando solicitud al servidor MCP:', mcpRequest.action);
+        
+        // Simular delay de procesamiento
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        
+        // Simular respuestas del MCP basadas en la acción
+        const mcpResponses = {
+            'purchase': {
+                success: true,
+                response: 'Perfecto, te ayudo con tu compra. ¿Qué producto te gustaría comprar?',
+                data: {
+                    action: 'purchase',
+                    status: 'initiated',
+                    requiresProductSelection: true
+                }
+            },
+            'price_inquiry': {
+                success: true,
+                response: 'Te ayudo con información de precios. ¿Qué producto te interesa?',
+                data: {
+                    action: 'price_inquiry',
+                    status: 'processing'
+                }
+            },
+            'stock_check': {
+                success: true,
+                response: 'Verifico la disponibilidad del producto. ¿Cuál es el nombre o código del producto?',
+                data: {
+                    action: 'stock_check',
+                    status: 'checking'
+                }
+            },
+            'order_status': {
+                success: true,
+                response: 'Te ayudo a verificar el estado de tu pedido. ¿Tienes el número de orden?',
+                data: {
+                    action: 'order_status',
+                    status: 'checking'
+                }
+            },
+            'delivery_info': {
+                success: true,
+                response: 'Te proporciono información sobre entregas. ¿Es para un pedido existente o quieres información general?',
+                data: {
+                    action: 'delivery_info',
+                    status: 'processing'
+                }
+            },
+            'return_exchange': {
+                success: true,
+                response: 'Te ayudo con devoluciones y cambios. ¿Qué producto quieres devolver o cambiar?',
+                data: {
+                    action: 'return_exchange',
+                    status: 'initiated'
+                }
+            },
+            'general_inquiry': {
+                success: true,
+                response: 'Con gusto te ayudo con tu consulta. ¿En qué puedo asistirte específicamente?',
+                data: {
+                    action: 'general_inquiry',
+                    status: 'processing'
+                }
+            }
+        };
+        
+        const response = mcpResponses[mcpRequest.action] || mcpResponses['general_inquiry'];
+        
+        console.log('✅ Respuesta del MCP server:', response);
+        return response;
+        
+    } catch (error) {
+        console.error('❌ Error comunicándose con MCP server:', error);
+        return {
+            success: false,
+            error: error.message
+        };
+    }
+}
+
+// Función para generar respuestas conversacionales
+function generateConversationalResponse(analysis) {
+    const responses = {
+        'consulta_productos': 'Te ayudo con información sobre nuestros productos. ¿Qué tipo de producto te interesa?',
+        'soporte_tecnico': 'Entiendo que necesitas soporte técnico. ¿Puedes describir el problema específico?',
+        'informacion_general': 'Con gusto te proporciono la información que necesitas. ¿Qué te gustaría saber?',
+        'compra': 'Perfecto, te ayudo con el proceso de compra. ¿Ya tienes seleccionado el producto?',
+        'queja': 'Lamento que hayas tenido una mala experiencia. Te ayudo a resolverlo.',
+        'felicitacion': '¡Muchas gracias por tus palabras! Me alegra que estés satisfecho.',
+        'default': 'Gracias por tu mensaje. ¿En qué más puedo ayudarte?'
+    };
+
+    // Buscar respuesta específica o usar default
+    for (const [intent, response] of Object.entries(responses)) {
+        if (analysis.intent.toLowerCase().includes(intent)) {
+            return response;
+        }
+    }
+
+    return responses.default;
+}
+
+// Función para generar respuestas de fallback para negocio
+function generateBusinessFallbackResponse(analysis, businessAction) {
+    const fallbackResponses = {
+        'purchase': 'Te ayudo con tu compra. ¿Qué producto te gustaría comprar?',
+        'price_inquiry': 'Te ayudo con información de precios. ¿Qué producto te interesa?',
+        'stock_check': 'Verifico la disponibilidad. ¿Cuál es el nombre del producto?',
+        'order_status': 'Te ayudo con el estado de tu pedido. ¿Tienes el número de orden?',
+        'delivery_info': 'Te proporciono información sobre entregas. ¿Es para un pedido existente?',
+        'return_exchange': 'Te ayudo con devoluciones. ¿Qué producto quieres devolver?',
+        'general_inquiry': 'Con gusto te ayudo. ¿En qué puedo asistirte específicamente?'
+    };
+    
+    return fallbackResponses[businessAction.type] || fallbackResponses['general_inquiry'];
 }
 
 // Función para limpiar sesiones anteriores
@@ -479,8 +872,70 @@ function setupBotEvents() {
                         responseText = `❌ **Error transcribiendo audio:**\n${transcription.error}\n\n💡 Intenta enviar un mensaje de texto o un audio más claro.`;
                     }
                 } else {
-                    // Mensaje de texto normal
-                    responseText = `🙌 Hola! Soy un bot de WhatsApp con Whisper integrado.\n\n📝 **Tu mensaje:** ${message.body}\n\n🎤 **Funcionalidades:**\n• Procesa mensajes de texto\n• Transcribe mensajes de voz con IA\n• Respuestas automáticas inteligentes`;
+                    // Mensaje de texto normal - Analizar con IA automáticamente
+                    try {
+                        console.log('🧠 Analizando mensaje de texto con IA...');
+                        
+                        // Crear archivo temporal para análisis
+                        const messageBlob = new Blob([message.body], { type: 'text/plain' });
+                        const messageFile = new File([messageBlob], `mensaje_${Date.now()}.txt`, { type: 'text/plain' });
+                        
+                        // Analizar con ChatGPT y generar embedding
+                        const analysisResult = await analyzeMessageWithAI(messageFile, 'text');
+                        
+                        if (analysisResult.success) {
+                            console.log('✅ Mensaje analizado con IA:', analysisResult.analysis.intent);
+                            
+                            // Usar el nuevo sistema de enrutamiento inteligente
+                            const routingResult = await routeMessageByType(
+                                analysisResult.analysis, 
+                                message.body, 
+                                message.from
+                            );
+                            
+                            if (routingResult.type === 'mcp') {
+                                // Respuesta del MCP server
+                                responseText = `🏪 **Respuesta del Sistema de Negocio:**\n\n📝 **Tu mensaje:** ${message.body}\n\n🧠 **Intención detectada:** ${analysisResult.analysis.intent}\n🎯 **Acción:** ${routingResult.businessAction.type}\n⚡ **Prioridad:** ${routingResult.businessAction.priority}\n\n💡 **Respuesta del Sistema:** ${routingResult.response}`;
+                                
+                                // Guardar información MCP en el contexto
+                                transcriptionInfo = {
+                                    success: true,
+                                    text: message.body,
+                                    language: 'es',
+                                    duration: 0,
+                                    model: 'gpt-3.5-turbo',
+                                    method: 'openai',
+                                    context: analysisResult.analysis,
+                                    embedding: analysisResult.embedding,
+                                    mcpData: routingResult.mcpData,
+                                    businessAction: routingResult.businessAction,
+                                    usedMCP: true
+                                };
+                            } else {
+                                // Respuesta conversacional de ChatGPT
+                                responseText = `🤖 **Análisis de IA:**\n\n📝 **Tu mensaje:** ${message.body}\n\n🧠 **Intención detectada:** ${analysisResult.analysis.intent}\n😊 **Sentimiento:** ${analysisResult.analysis.sentiment}\n⚡ **Urgencia:** ${analysisResult.analysis.urgency}\n🎯 **Temas:** ${analysisResult.analysis.topics?.join(', ') || 'No identificados'}\n\n💡 **Respuesta inteligente:** ${routingResult.response}`;
+                                
+                                // Guardar análisis en el contexto
+                                transcriptionInfo = {
+                                    success: true,
+                                    text: message.body,
+                                    language: 'es',
+                                    duration: 0,
+                                    model: 'gpt-3.5-turbo',
+                                    method: 'openai',
+                                    context: analysisResult.analysis,
+                                    embedding: analysisResult.embedding,
+                                    usedMCP: false
+                                };
+                            }
+                        } else {
+                            console.log('⚠️ Error en análisis de IA, usando respuesta estándar');
+                            responseText = `🙌 Hola! Soy un bot de WhatsApp con Whisper integrado.\n\n📝 **Tu mensaje:** ${message.body}\n\n🎤 **Funcionalidades:**\n• Procesa mensajes de texto\n• Transcribe mensajes de voz con IA\n• Respuestas automáticas inteligentes`;
+                        }
+                    } catch (analysisError) {
+                        console.log('⚠️ Error en análisis automático, usando respuesta estándar:', analysisError.message);
+                        responseText = `🙌 Hola! Soy un bot de WhatsApp con Whisper integrado.\n\n📝 **Tu mensaje:** ${message.body}\n\n🎤 **Funcionalidades:**\n• Procesa mensajes de texto\n• Transcribe mensajes de voz con IA\n• Respuestas automáticas inteligentes`;
+                    }
                 }
                 
                 // Enviar respuesta

@@ -9,7 +9,8 @@ import {
   Image,
   FileText,
   Users,
-  Zap
+  Zap,
+  Brain
 } from 'lucide-react'
 
 const Sidebar = ({ userRole = 'admin' }) => {
@@ -39,6 +40,11 @@ const Sidebar = ({ userRole = 'admin' }) => {
       path: '/history', 
       icon: History, 
       label: 'Historial de Mensajes'
+    },
+    { 
+      path: '/analyzer', 
+      icon: Brain, 
+      label: 'Analizador IA'
     },
     { 
       path: '/chats', 

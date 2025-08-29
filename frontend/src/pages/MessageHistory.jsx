@@ -20,7 +20,9 @@ import {
     Phone,
     Tag,
     Zap,
-    Calendar
+    Calendar,
+    Brain,
+    Sparkles
 } from 'lucide-react';
 
 const MessageHistory = () => {
@@ -48,6 +50,12 @@ const MessageHistory = () => {
         total: 0,
         totalPages: 0
     });
+    
+    // Estado para el analizador de IA
+    const [showAnalyzer, setShowAnalyzer] = useState(false);
+    const [selectedMessage, setSelectedMessage] = useState(null);
+    const [analysisResult, setAnalysisResult] = useState(null);
+    const [analyzing, setAnalyzing] = useState(false);
 
     // Cargar datos iniciales
     useEffect(() => {
@@ -71,9 +79,9 @@ const MessageHistory = () => {
                 }
             });
             
-            const response = await fetch(`/api/mcp/history?${queryParams}`);
+            const response = await fetch(`/api/history?${queryParams}`);
             const data = await response.json();
-            setInteractions(data.interactions || []);
+            setInteractions(data.data?.history || []);
             setPagination({
                 page: data.page || 1,
                 limit: data.limit || 20,
@@ -89,7 +97,7 @@ const MessageHistory = () => {
 
     const loadStats = async () => {
         try {
-            const response = await fetch('/api/mcp/stats');
+            const response = await fetch('/api/history/stats');
             const data = await response.json();
             setStats(data);
         } catch (error) {
@@ -132,7 +140,7 @@ const MessageHistory = () => {
                 queryParams.append('interactionType', selectedType);
             }
             
-            const response = await fetch(`/api/mcp/export?format=${format}&${queryParams}`);
+            const response = await fetch(`/api/history/export?format=${format}&${queryParams}`);
             const blob = await response.blob();
             const url = window.URL.createObjectURL(blob);
             const a = document.createElement('a');
@@ -142,6 +150,44 @@ const MessageHistory = () => {
             window.URL.revokeObjectURL(url);
         } catch (error) {
             console.error('Error exportando historial:', error);
+        }
+    };
+
+    // Analizar mensaje con IA
+    const analyzeMessageWithAI = async (message) => {
+        if (!message) return;
+        
+        setSelectedMessage(message);
+        setShowAnalyzer(true);
+        setAnalysisResult(null);
+        setAnalyzing(true);
+        
+        try {
+            // Crear un archivo temporal con el contenido del mensaje
+            const messageContent = message.messageContent || message.inputContent || 'Sin contenido';
+            const blob = new Blob([messageContent], { type: 'text/plain' });
+            const file = new File([blob], `mensaje_${message.id}.txt`, { type: 'text/plain' });
+            
+            const formData = new FormData();
+            formData.append('file', file);
+            formData.append('type', 'text');
+            
+            const response = await fetch('/api/analyze/message', {
+                method: 'POST',
+                body: formData
+            });
+            
+            const data = await response.json();
+            
+            if (data.success) {
+                setAnalysisResult(data);
+            } else {
+                setError(data.error || 'Error en el análisis');
+            }
+        } catch (err) {
+            setError('Error de conexión: ' + err.message);
+        } finally {
+            setAnalyzing(false);
         }
     };
 
@@ -373,6 +419,13 @@ const MessageHistory = () => {
                             <Download className="w-4 h-4 mr-2" />
                             Exportar CSV
                         </button>
+                        <button
+                            onClick={() => setShowAnalyzer(true)}
+                            className="flex items-center px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700"
+                        >
+                            <Brain className="w-4 h-4 mr-2" />
+                            Analizador IA
+                        </button>
                     </div>
                 </div>
 
@@ -526,6 +579,13 @@ const MessageHistory = () => {
                                             <Eye className="w-4 h-4" />
                                         </button>
                                         <button
+                                            onClick={() => analyzeMessageWithAI(interaction)}
+                                            className="text-purple-600 hover:text-purple-900"
+                                            title="Analizar con IA"
+                                        >
+                                            <Brain className="w-4 h-4" />
+                                        </button>
+                                        <button
                                             onClick={() => deleteInteraction(interaction.id)}
                                             className="text-red-600 hover:text-red-900"
                                             title="Eliminar"
@@ -612,6 +672,192 @@ const MessageHistory = () => {
                     </div>
                 )}
             </div>
+
+            {/* Modal del analizador de IA */}
+            {showAnalyzer && selectedMessage && (
+                <div className="fixed inset-0 bg-gray-600 bg-opacity-50 overflow-y-auto h-full w-full z-50">
+                    <div className="relative top-20 mx-auto p-5 border w-11/12 md:w-3/4 lg:w-2/3 shadow-lg rounded-md bg-white">
+                        <div className="mt-3">
+                            <div className="flex items-center justify-between mb-4">
+                                <h3 className="text-lg font-medium text-gray-900 flex items-center">
+                                    <Brain className="w-5 h-5 mr-2 text-purple-600" />
+                                    Análisis de IA - Mensaje Seleccionado
+                                </h3>
+                                <button
+                                    onClick={() => setShowAnalyzer(false)}
+                                    className="text-gray-400 hover:text-gray-600"
+                                >
+                                    <XCircle className="w-6 h-6" />
+                                </button>
+                            </div>
+                            
+                            {/* Información del mensaje */}
+                            <div className="mb-6 p-4 bg-gray-50 rounded-lg">
+                                <h4 className="font-medium text-gray-700 mb-2">Mensaje Original</h4>
+                                <p className="text-gray-900">
+                                    {selectedMessage.messageContent || selectedMessage.inputContent || 'Sin contenido'}
+                                </p>
+                                <div className="mt-2 text-sm text-gray-500">
+                                    <span>Usuario: {selectedMessage.userName || selectedMessage.userPhone || 'N/A'}</span>
+                                    <span className="mx-2">•</span>
+                                    <span>Tipo: {selectedMessage.interactionType || 'N/A'}</span>
+                                    <span className="mx-2">•</span>
+                                    <span>Fecha: {formatDate(selectedMessage.timestamp)}</span>
+                                </div>
+                            </div>
+
+                            {/* Estado de análisis */}
+                            {analyzing && (
+                                <div className="text-center py-8">
+                                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+                                    <p className="text-lg text-gray-700">Analizando mensaje con IA...</p>
+                                    <p className="text-sm text-gray-500 mt-2">
+                                        Esto puede tomar unos segundos
+                                    </p>
+                                </div>
+                            )}
+
+                            {/* Resultados del análisis */}
+                            {analysisResult && !analyzing && (
+                                <div className="space-y-6">
+                                    {/* Análisis de ChatGPT */}
+                                    <div className="bg-blue-50 p-4 rounded-lg">
+                                        <h4 className="font-medium text-gray-700 mb-3 flex items-center">
+                                            <Sparkles className="w-4 h-4 mr-2 text-blue-600" />
+                                            Análisis de ChatGPT
+                                        </h4>
+                                        
+                                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                            <div>
+                                                <h5 className="text-sm font-medium text-gray-600 mb-2">Intención</h5>
+                                                <p className="text-gray-900">{analysisResult.analysis.intent}</p>
+                                            </div>
+                                            <div>
+                                                <h5 className="text-sm font-medium text-gray-600 mb-2">Sentimiento</h5>
+                                                <p className="text-gray-900">{analysisResult.analysis.sentiment}</p>
+                                            </div>
+                                            <div>
+                                                <h5 className="text-sm font-medium text-gray-600 mb-2">Urgencia</h5>
+                                                <p className="text-gray-900">{analysisResult.analysis.urgency}</p>
+                                            </div>
+                                            <div>
+                                                <h5 className="text-sm font-medium text-gray-600 mb-2">Confianza</h5>
+                                                <p className="text-gray-900">{analysisResult.analysis.confidence}%</p>
+                                            </div>
+                                        </div>
+
+                                        {/* Temas */}
+                                        {analysisResult.analysis.topics && analysisResult.analysis.topics.length > 0 && (
+                                            <div className="mt-4">
+                                                <h5 className="text-sm font-medium text-gray-600 mb-2">Temas Identificados</h5>
+                                                <div className="flex flex-wrap gap-2">
+                                                    {analysisResult.analysis.topics.map((topic, index) => (
+                                                        <span
+                                                            key={index}
+                                                            className="px-2 py-1 bg-blue-100 text-blue-800 text-xs rounded-full"
+                                                        >
+                                                            {topic}
+                                                        </span>
+                                                    ))}
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {/* Información del embedding */}
+                                    {analysisResult.embedding && (
+                                        <div className="bg-purple-50 p-4 rounded-lg">
+                                            <h4 className="font-medium text-gray-700 mb-3 flex items-center">
+                                                <Brain className="w-4 h-4 mr-2 text-purple-600" />
+                                                Embedding Generado
+                                            </h4>
+                                            
+                                            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-4">
+                                                <div>
+                                                    <h5 className="text-sm font-medium text-gray-600 mb-1">Dimensiones</h5>
+                                                    <p className="text-lg font-bold text-purple-900">{analysisResult.embedding.dimensions}</p>
+                                                </div>
+                                                <div>
+                                                    <h5 className="text-sm font-medium text-gray-600 mb-1">Modelo</h5>
+                                                    <p className="text-sm text-gray-900">{analysisResult.embedding.model}</p>
+                                                </div>
+                                                <div>
+                                                    <h5 className="text-sm font-medium text-gray-600 mb-1">Tokens</h5>
+                                                    <p className="text-sm text-gray-900">{analysisResult.embedding.usage?.total_tokens || 'N/A'}</p>
+                                                </div>
+                                                <div>
+                                                    <h5 className="text-sm font-medium text-gray-600 mb-1">Hash</h5>
+                                                    <p className="text-xs text-gray-900 font-mono">{analysisResult.embedding.content_hash}</p>
+                                                </div>
+                                            </div>
+
+                                            {/* Gráfico simple del embedding */}
+                                            <div className="mb-4">
+                                                <h5 className="text-sm font-medium text-gray-600 mb-2">Primeras 20 Dimensiones</h5>
+                                                <div className="h-32 bg-white rounded-lg p-3 overflow-hidden">
+                                                    <div className="flex items-end justify-between h-full space-x-1">
+                                                        {analysisResult.embedding.vector?.slice(0, 20).map((value, index) => (
+                                                            <div
+                                                                key={index}
+                                                                className="bg-gradient-to-t from-purple-500 to-blue-500 rounded-t"
+                                                                style={{
+                                                                    height: `${Math.abs(value * 100)}%`,
+                                                                    width: '6px',
+                                                                    minHeight: '2px'
+                                                                }}
+                                                                title={`Dimensión ${index + 1}: ${value.toFixed(4)}`}
+                                                            />
+                                                        ))}
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            {/* Acciones */}
+                                            <div className="flex space-x-2">
+                                                <button
+                                                    onClick={() => {
+                                                        navigator.clipboard.writeText(JSON.stringify(analysisResult.embedding, null, 2));
+                                                        alert('Embedding copiado al portapapeles');
+                                                    }}
+                                                    className="flex items-center px-3 py-2 bg-blue-600 text-white text-sm rounded-lg hover:bg-blue-700 transition-colors"
+                                                >
+                                                    <Copy className="w-4 h-4 mr-2" />
+                                                    Copiar Embedding
+                                                </button>
+                                                <button
+                                                    onClick={() => {
+                                                        const dataStr = JSON.stringify(analysisResult.embedding, null, 2);
+                                                        const dataBlob = new Blob([dataStr], { type: 'application/json' });
+                                                        const url = URL.createObjectURL(dataBlob);
+                                                        const link = document.createElement('a');
+                                                        link.href = url;
+                                                        link.download = `embedding-${selectedMessage.id}.json`;
+                                                        link.click();
+                                                        URL.revokeObjectURL(url);
+                                                    }}
+                                                    className="flex items-center px-3 py-2 bg-green-600 text-white text-sm rounded-lg hover:bg-green-700 transition-colors"
+                                                >
+                                                    <Download className="w-4 h-4 mr-2" />
+                                                    Descargar
+                                                </button>
+                                            </div>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
+                            <div className="mt-6 flex justify-end">
+                                <button
+                                    onClick={() => setShowAnalyzer(false)}
+                                    className="px-4 py-2 bg-gray-300 text-gray-700 rounded-md hover:bg-gray-400"
+                                >
+                                    Cerrar
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Modal de detalles */}
             {showDetails && selectedInteraction && (
